@@ -1,0 +1,30 @@
+{
+  "name": "clover",
+  "version": "1.0.0",
+  "description": "Clover — a deep Discord economy, business, market and story bot with a built-in dashboard.",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "deploy:commands": "tsx src/scripts/deployCommands.ts"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "discord.js": "^14.28.1",
+    "dotenv": "^17.2.3",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  }
+}

@@ -1,0 +1,45 @@
+# Render Blueprint for Clover (dashboard + Discord bot in one web service)
+# Docs: https://render.com/docs/blueprint-spec
+#
+# Free plan notes:
+#  - Free web services sleep after 15 minutes without HTTP traffic, which also stops the bot.
+#  - The free plan has an ephemeral filesystem, so the SQLite database resets on every deploy.
+#  - For 24/7 operation and saved data, switch plan to "starter" and attach the disk below.
+services:
+  - type: web
+    name: clover
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: DISCORD_TOKEN
+        sync: false
+      - key: DISCORD_CLIENT_ID
+        sync: false
+      - key: DISCORD_CLIENT_SECRET
+        sync: false
+      - key: PUBLIC_URL
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DEFAULT_PREFIX
+        value: c?
+      - key: MARKET_TICK_MINUTES
+        value: 10
+      - key: EVENT_TICK_MINUTES
+        value: 7
+      - key: DB_PATH
+        value: ./data/clover.db
+    # Uncomment this block after switching the service to the Starter plan (or higher):
+    # disk:
+    #   name: clover-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
+    # ...and then set env var DB_PATH to /var/data/clover.db
