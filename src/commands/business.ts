@@ -8,7 +8,8 @@ import { register, type CommandDef } from '../lib/registry.js';
 import { makeBanner } from '../lib/banner.js';
 import { C, Tip, bar, clv, embed, err, fmt, info, ok, pct, truncate } from '../lib/theme.js';
 import { fmtDur, rel } from '../lib/time.js';
-import { collectCompany, companyEmployees, companyStats, companyValue, employeeOf, liquidate } from '../systems/business.js';
+import { MARKETING, activeCampaign, collectCompany, companyEmployees, companyStats, companyValue, employeeOf, findMarketing, liquidate, setCampaign } from '../systems/business.js';
+import { NARRATOR, pickLine } from '../lib/narrator.js';
 
 function requireCompany(ctx: CommandCtx): CompanyRow | null {
   const comp = getCompany(ctx.u.user_id);
@@ -105,6 +106,7 @@ async function bizInfo(ctx: CommandCtx): Promise<unknown> {
       { name: '🌿 Next branch', value: `${nextBr} → revenue +45%`, inline: true },
       { name: '🧑‍💼 Hire staff', value: nextStaff, inline: true },
       { name: '👥 Player employees', value: empLines },
+      { name: '📣 Marketing', value: st.marketing ? `${st.marketing.icon} ${st.marketing.name} (+${Math.round(st.marketing.boost * 100)}%) until ${rel(st.marketing.until)}` : 'None — see `biz marketing`', inline: true },
       { name: '💡 Lesson', value: ind.lesson },
     ],
     footer: `Collect with: biz collect • Value grows with level and branches`,
@@ -333,17 +335,102 @@ async function bizIndustries(ctx: CommandCtx): Promise<unknown> {
   await ctx.reply({ embeds: [e] });
 }
 
+// ---------------------------------------------------------------- report
+async function bizReport(ctx: CommandCtx): Promise<unknown> {
+  const comp = requireCompany(ctx);
+  if (!comp) return;
+  const now = Date.now();
+  const st = companyStats(comp, now);
+  const margin = st.revenuePerHour > 0 ? (st.netPerHour / st.revenuePerHour) * 100 : 0;
+  const baseUpkeep = st.upkeepPerHour - st.staffWagePerHour;
+  const txs = all<{ type: string; amount: number; note: string; created_at: number }>(
+    "SELECT type, amount, note, created_at FROM transactions WHERE user_id = ? AND type LIKE 'business%' ORDER BY id DESC LIMIT 6",
+    comp.owner_id,
+  );
+  const txLines = txs.length
+    ? txs.map((t) => `${t.amount >= 0 ? '＋' : '−'}**${fmt(Math.abs(t.amount))} 🍀** · ${t.note}`).join('\n')
+    : 'No business transactions yet.';
+  const revLine = st.marketing
+    ? `${fmt(st.baseRevenuePerHour)} 🍀/h base + ${Math.round(st.marketing.boost * 100)}% campaign → **${fmt(st.revenuePerHour)} 🍀/h**`
+    : `${fmt(st.revenuePerHour)} 🍀/h`;
+  const e = embed({
+    title: `${st.ind.icon} ${comp.name} — profit & loss`,
+    desc: `*The books, opened to the page that matters. ${comp.name} is a level ${comp.level} ${st.ind.name} with ${comp.branches} branch${comp.branches > 1 ? 'es' : ''} and ${comp.staff} hired worker${comp.staff === 1 ? '' : 's'}.*`,
+    color: C.gold,
+    fields: [
+      { name: '📈 Revenue', value: revLine, inline: false },
+      { name: '🧾 Upkeep', value: `${fmt(baseUpkeep)} 🍀/h operations\n${fmt(st.staffWagePerHour)} 🍀/h staff wages\n**${fmt(st.upkeepPerHour)} 🍀/h total**`, inline: true },
+      { name: '💵 Profit', value: `**${fmt(st.netPerHour)} 🍀/h net**\nMargin: ${margin.toFixed(1)}%`, inline: true },
+      { name: '📊 Projection', value: `At the 12h cap: **${fmt(Math.round(st.netPerHour * 12))} 🍀**\nReady now: ${clv(st.pending)} from ${st.pendingHours.toFixed(1)}h`, inline: true },
+      { name: '📣 Marketing', value: st.marketing ? `${st.marketing.icon} ${st.marketing.name} (+${Math.round(st.marketing.boost * 100)}%) until ${rel(st.marketing.until)}` : 'None — try `biz marketing radio`', inline: true },
+      { name: '⭐ Reputation', value: `${comp.reputation}/100 (±10% revenue)`, inline: true },
+      { name: '🏢 Company value', value: clv(companyValue(comp)), inline: true },
+      { name: '🧾 Recent business transactions', value: txLines.slice(0, 1000) },
+      { name: '💡 Lesson', value: st.ind.lesson },
+    ],
+    footer: 'biz report · revenue − upkeep = profit. Everything else is detail.',
+  });
+  await ctx.reply({ embeds: [e] });
+}
+
+// ---------------------------------------------------------------- marketing
+async function bizMarketing(ctx: CommandCtx): Promise<unknown> {
+  const comp = requireCompany(ctx);
+  if (!comp) return;
+  const now = Date.now();
+  const active = activeCampaign(comp.id, now);
+  const tierArg = ctx.args[1];
+  if (!tierArg) {
+    const lines = MARKETING.map((m) => `${m.icon} **${m.name}** (\`${m.id}\`) — ${clv(m.cost)}\n   +${Math.round(m.boost * 100)}% revenue for ${m.hours}h • reputation +${m.rep}\n   *${m.desc}*`);
+    const e = embed({
+      title: `📣 Marketing — ${comp.name}`,
+      desc: `A campaign raises revenue — and reputation — for a set time. One campaign can run at a time.\n\n${lines.join('\n\n')}`,
+      color: C.orange,
+      fields: active ? [{ name: 'Running now', value: `${active.icon} ${active.name} (+${Math.round(active.boost * 100)}%) until ${rel(active.until)}` }] : [],
+      footer: 'Run `biz marketing flyer`, `biz marketing radio` or `biz marketing billboard`.',
+    });
+    await ctx.reply({ embeds: [e] });
+    return;
+  }
+  const offer = findMarketing(tierArg);
+  if (!offer) return ctx.error('Unknown campaign. Choose `flyer`, `radio` or `billboard`.');
+  if (active) return ctx.error(`**${active.name}** is already running (+${Math.round(active.boost * 100)}% revenue) until ${rel(active.until)}. Let it finish first.`);
+  if (ctx.u.wallet < offer.cost) return ctx.error(`${offer.icon} **${offer.name}** costs **${clv(offer.cost)}**. You have ${clv(ctx.u.wallet)} in your wallet.`);
+  addMoney(ctx.u, -offer.cost, 'business_marketing', `${offer.name} campaign for ${comp.name}`);
+  comp.reputation = Math.min(100, comp.reputation + offer.rep);
+  run('UPDATE companies SET reputation = ? WHERE id = ?', comp.reputation, comp.id);
+  saveUser(ctx.u);
+  const camp = setCampaign(comp.id, offer, now);
+  const st = companyStats(comp, now);
+  const banner = makeBanner('CAMPAIGN LIVE', `${offer.icon} ${offer.name} — ${comp.name}`, 'orange', `+${Math.round(offer.boost * 100)}%`);
+  const e = embed({
+    title: `${offer.icon} ${offer.name} is live!`,
+    desc: `*${pickLine(NARRATOR.marketing)}*\n\n${offer.desc}\n\n**Revenue:** ${fmt(st.baseRevenuePerHour)} → **${fmt(st.revenuePerHour)} 🍀/hour** for the next ${offer.hours} hour${offer.hours === 1 ? '' : 's'}.\n**Reputation:** +${offer.rep} (now ${comp.reputation}/100)\n**Paid:** ${clv(offer.cost)}`,
+    color: C.orange,
+    fields: [
+      { name: '⏳ Ends', value: rel(camp.until), inline: true },
+      { name: '💵 New net', value: `${fmt(st.netPerHour)} 🍀/h`, inline: true },
+      { name: '💡 Lesson', value: 'Marketing buys attention. It only pays back if the margin can carry the cost.', inline: false },
+    ],
+    footer: 'One campaign at a time. See the full picture with `biz report`.',
+    banner,
+  });
+  await ctx.reply({ embeds: [e], files: [banner] });
+}
+
 const biz: CommandDef = {
   name: 'biz',
   aliases: ['business', 'company'],
   category: 'Business',
   description: 'Run your company: create, collect revenue, upgrade, open branches and hire staff.',
-  usage: 'biz create|info|collect|upgrade|branch|hire|hireuser|fire|fireuser|staff|rename|sell|list|industries|quit',
+  usage: 'biz create|info|collect|report|marketing|upgrade|branch|hire|hireuser|fire|fireuser|staff|rename|sell|list|industries|quit',
   slash: {
     subcommands: [
       { name: 'create', description: 'Found a new company', options: [opt.str('industry', 'Industry id (see biz industries)', true), opt.str('name', 'Company name', true)] },
       { name: 'info', description: 'Show your company dashboard', options: [opt.user('user', 'Another owner')] },
       { name: 'collect', description: 'Collect pending revenue' },
+      { name: 'report', description: 'Profit & loss breakdown with projections and recent transactions' },
+      { name: 'marketing', description: 'Run a marketing campaign for a timed revenue boost', options: [opt.choices('campaign', 'flyer, radio or billboard', ['flyer', 'radio', 'billboard'])] },
       { name: 'upgrade', description: 'Upgrade your company level (+35% revenue)' },
       { name: 'branch', description: 'Open a new branch (+45% revenue, +2 staff slots)' },
       { name: 'hire', description: 'Hire a worker (+12% revenue)' },
@@ -371,6 +458,14 @@ const biz: CommandDef = {
       case 'collect':
       case 'revenue':
         return bizCollect(ctx);
+      case 'report':
+      case 'books':
+      case 'pl':
+        return bizReport(ctx);
+      case 'marketing':
+      case 'promote':
+      case 'campaign':
+        return bizMarketing(ctx);
       case 'upgrade':
         return bizUpgrade(ctx);
       case 'branch':
@@ -403,7 +498,7 @@ const biz: CommandDef = {
       case 'quit':
         return bizQuit(ctx);
       default:
-        return ctx.error('Unknown business action. Use `biz create|info|collect|upgrade|branch|hire|fire|hireuser|fireuser|staff|rename|sell|list|industries|quit`.');
+        return ctx.error('Unknown business action. Use `biz create|info|collect|report|marketing|upgrade|branch|hire|fire|hireuser|fireuser|staff|rename|sell|list|industries|quit`.');
     }
   },
 };

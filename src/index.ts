@@ -13,6 +13,7 @@ import { makeBanner } from './lib/banner.js';
 import { C, embed } from './lib/theme.js';
 import { BOT_STATUSES, pickLine } from './lib/narrator.js';
 import { trackSecretCodes } from './systems/cheats.js';
+import { ensureAppEmojis } from './lib/emojis.js';
 import { lotteryTick } from './systems/lottery.js';
 import { initCloud, startCloudSync, flushCloudOnExit, cloudStatus } from './systems/cloudSync.js';
 import './commands/index.js';
@@ -85,6 +86,14 @@ async function startBot(): Promise<void> {
   client.once(Events.ClientReady, async (c) => {
     console.log(`✅ Logged in as ${c.user.tag} (${c.user.id})`);
     rotatePresence(c);
+
+    // Upload the pixel icon set as Discord application emojis (clv_*), if not done already
+    try {
+      const emojis = await ensureAppEmojis(c);
+      if (emojis) console.log(`🎨 Pixel emojis ready: ${emojis} clv_* application emojis`);
+    } catch (e) {
+      console.warn('[emojis]', e);
+    }
 
     // Slash command registration
     try {

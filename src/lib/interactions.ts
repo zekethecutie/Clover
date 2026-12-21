@@ -41,6 +41,11 @@ export async function handleComponent(i: ComponentInteraction): Promise<void> {
       await buttonGrab(i as any);
       return;
     }
+    if (root === 'onboard' && i.isButton()) {
+      const { handleOnboardButton } = await import('../systems/onboarding.js');
+      await handleOnboardButton(i);
+      return;
+    }
     if (root === 'poll' && i.isButton()) {
       const messageId = parts[1] ?? '';
       const idx = Number(parts[2]);

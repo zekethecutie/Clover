@@ -178,6 +178,48 @@ export const NARRATOR = {
     'A game of tag through the valley grass. The critter found something.',
     'Playtime well spent. Your companion beams.',
   ],
+  weekly: [
+    'Seven days of showing up, and the valley has noticed.',
+    'A week is just seven todays stacked neatly on top of each other.',
+    'The weekly envelope is thicker than the daily one. That is the whole trick.',
+  ],
+  monthly: [
+    'Thirty days. A whole season of small decisions, counted up.',
+    'The month closes its books and finds your name in the black.',
+    'Payday for the patient. The envelope has a wax seal and everything.',
+  ],
+  workGrade: {
+    S: [
+      'A shift like that gets talked about in the break room.',
+      'Everything clicked today. Even the fryer behaved.',
+      'Your boss noticed. So did the regulars.',
+    ],
+    A: [
+      'Solid work. The kind you can set a clock by.',
+      'A good shift, done properly, with time to spare.',
+      'The till was a little heavier when you left. So was your reputation.',
+    ],
+    B: [
+      'A fair day of work. Fair pay to match.',
+      'Not every shift is a story. Some are just a shift, and that is fine.',
+      'You did the job. The clock agrees.',
+    ],
+    C: [
+      'Some shifts are like that. The clock still says you were here.',
+      'A wobbly day. Tomorrow the coffee is fresh and the odds reset.',
+      'Slow, a little clumsy, finished anyway. That counts for something.',
+    ],
+  },
+  marketing: [
+    'The flyers are up, the radio is on, and the town is suddenly curious.',
+    'Marketing is just telling people what you already do, but louder.',
+    'The sign went up this morning. Foot traffic noticed by lunch.',
+  ],
+  onboarding: [
+    'Welcome to Clover Valley. Take the tour; it is shorter than the tax code.',
+    'You do not need a guidebook. You need four cards and a starter kit.',
+    'Everyone starts somewhere. Here, it is with a coffee and a crate.',
+  ],
   lottery: [
     'A ticket, a dream, and a very honest math lesson.',
     'The jackpot grows one hopeful ticket at a time.',

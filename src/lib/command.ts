@@ -16,6 +16,7 @@ import { getGuild, getUser, saveUser, touchGuildMember } from './state.js';
 import { applyPassive } from './state.js';
 import type { GuildRow, UserRow } from '../types.js';
 import { err } from './theme.js';
+import { maybeSendOnboardPrompt } from '../systems/onboarding.js';
 import { getCommand, interactionArgs, type CommandDef } from './registry.js';
 
 export interface ReplyOptions {
@@ -221,6 +222,7 @@ export async function runSlash(client: Client, interaction: ChatInputCommandInte
   );
   try {
     await cmd.execute(ctx);
+    await maybeSendOnboardPrompt(ctx);
   } catch (e) {
     console.error(`[command /${cmd.name}]`, e);
     const text = e instanceof Error ? e.message : String(e);
@@ -255,6 +257,7 @@ export async function runPrefix(client: Client, message: Message): Promise<void>
   );
   try {
     await cmd.execute(ctx);
+    await maybeSendOnboardPrompt(ctx);
   } catch (e) {
     console.error(`[command ${prefix}${cmd.name}]`, e);
     const text = e instanceof Error ? e.message : String(e);

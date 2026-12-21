@@ -11,6 +11,7 @@ import { makeBanner, type BannerTheme } from '../lib/banner.js';
 import { tickMarket } from './market.js';
 import { activeEvents } from './modifiers.js';
 import { NARRATOR, pickLine } from '../lib/narrator.js';
+import { reactAlias } from '../lib/emojis.js';
 
 let client: Client | null = null;
 export function setEventsClient(c: Client): void {
@@ -28,8 +29,24 @@ export async function announce(payload: Payload): Promise<number> {
     try {
       const ch = await client.channels.fetch(g.event_channel!).catch(() => null);
       if (!ch || !(ch instanceof TextChannel)) continue;
-      await ch.send(payload as any);
+      const msg = await ch.send(payload as any);
       sent++;
+      // A quick reaction with the matching pixel emoji, when available
+      const title = String((payload.embeds?.[0] as any)?.data?.title ?? '');
+      const alias = title.includes('AUCTION')
+        ? 'coin'
+        : title.includes('TREASURE DROP')
+          ? 'gift'
+          : title.includes('LOTTERY')
+            ? 'crown'
+            : title.includes('GOLD RUSH')
+              ? 'market'
+              : title.includes('Festival')
+                ? 'sparkle'
+                : title.includes('Flash Sale')
+                  ? 'store'
+                  : null;
+      if (alias) void reactAlias(msg as any, alias);
     } catch {
       /* channel deleted or missing permissions */
     }

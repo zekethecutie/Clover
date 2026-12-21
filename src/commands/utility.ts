@@ -7,8 +7,25 @@ import { allCommands, register, getCommand, type CommandDef } from '../lib/regis
 import { C, embed, err, fmt, info, ok } from '../lib/theme.js';
 import { saveGuild } from '../lib/state.js';
 import { rel } from '../lib/time.js';
+import { ce } from '../lib/emojis.js';
 
 const CATEGORY_ORDER = ['Economy', 'Work', 'Business', 'Market', 'Gambling', 'Games', 'Events', 'Fun', 'Utility', 'Moderation'];
+const CATEGORY_ICON: Record<string, string> = {
+  Economy: 'coin',
+  Work: 'work',
+  Business: 'business',
+  Market: 'market',
+  Gambling: 'crown',
+  Games: 'play',
+  Events: 'gift',
+  Fun: 'heart',
+  Utility: 'bot',
+  Moderation: 'shield',
+};
+function catLabel(cat: string): string {
+  const icon = CATEGORY_ICON[cat];
+  return icon ? `${ce(icon)} ${cat}` : cat;
+}
 
 function helpEmbeds(prefix: string) {
   const cmds = allCommands().filter((c) => !c.hidden);
@@ -24,19 +41,19 @@ function helpEmbeds(prefix: string) {
     let part = 0;
     for (const line of lines) {
       if (chunk.length + line.length + 1 > 1000) {
-        fields.push({ name: part === 0 ? `${cat}` : `${cat} (cont.)`, value: chunk.trim() });
+        fields.push({ name: part === 0 ? catLabel(cat) : `${catLabel(cat)} (cont.)`, value: chunk.trim() });
         chunk = '';
         part++;
         if (fields.length >= 22) {
-          embeds.push(embed({ title: '📖 Clover Help', desc: `Prefix: **${prefix}** • Slash commands also work: type \`/\` and pick a command. Use \`help <command>\` for details.`, color: C.green, fields }));
+          embeds.push(embed({ title: `${ce('bot', '🤖')} Clover Help`, desc: `Prefix: **${prefix}** • Slash commands also work: type \`/\` and pick a command. Use \`help <command>\` for details. New here? Run \`${prefix}start\` for the tour.`, color: C.green, fields }));
           fields = [];
         }
       }
       chunk += line + '\n';
     }
-    if (chunk.trim()) fields.push({ name: part === 0 ? `${cat}` : `${cat} (cont.)`, value: chunk.trim() });
+    if (chunk.trim()) fields.push({ name: part === 0 ? catLabel(cat) : `${catLabel(cat)} (cont.)`, value: chunk.trim() });
   }
-  embeds.push(embed({ title: '📖 Clover Help', desc: `Prefix: **${prefix}** • Slash commands work too. Use \`help <command>\` for usage and examples.\n**Docs & live dashboard:** ${config.publicUrl}`, color: C.green, fields }));
+  embeds.push(embed({ title: `${ce('bot', '🤖')} Clover Help`, desc: `Prefix: **${prefix}** • Slash commands work too. Use \`help <command>\` for usage and examples. New here? Run \`${prefix}start\`.\n**Field guide:** ${config.publicUrl}`, color: C.green, fields }));
   return embeds;
 }
 

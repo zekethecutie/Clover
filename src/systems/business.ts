@@ -1,4 +1,4 @@
-import { all, get, run } from '../db.js';
+import { all, get, kvGet, kvSet, run } from '../db.js';
 import type { CompanyRow, EmployeeRow, UserRow } from '../types.js';
 import { COLLECT_CAP_HOURS, MAX_BRANCHES, MAX_LEVEL, branchCost, findIndustry, staffCost, upgradeCost, type IndustryDef } from '../data/industries.js';
 import { chance, rfloat, rnd } from '../lib/rng.js';
@@ -6,15 +6,78 @@ import { HOUR } from '../lib/time.js';
 import { addMoney, addXP, consumeShield, effectiveCharisma, getUser, hasShield, incStat, itemBonuses, logTx, saveUser } from '../lib/state.js';
 import { globalMods } from './modifiers.js';
 
+// ---------------- Marketing campaigns ----------------
+
+export type MarketingTier = 'flyer' | 'radio' | 'billboard';
+
+export interface MarketingOffer {
+  id: MarketingTier;
+  name: string;
+  icon: string;
+  cost: number;
+  boost: number;
+  hours: number;
+  rep: number;
+  desc: string;
+}
+
+export const MARKETING: MarketingOffer[] = [
+  { id: 'flyer', name: 'Flyer run', icon: '📄', cost: 1200, boost: 0.08, hours: 2, rep: 1, desc: 'Cheap and local. A small lift for a couple of hours.' },
+  { id: 'radio', name: 'Radio spot', icon: '📻', cost: 4500, boost: 0.15, hours: 4, rep: 2, desc: 'The afternoon host says your name. Foot traffic follows.' },
+  { id: 'billboard', name: 'Billboard', icon: '🪧', cost: 12000, boost: 0.25, hours: 8, rep: 4, desc: 'Impossible to miss on the road into town.' },
+];
+
+export function findMarketing(id: string): MarketingOffer | undefined {
+  return MARKETING.find((m) => m.id === id.toLowerCase() || m.name.toLowerCase() === id.toLowerCase());
+}
+
+export interface ActiveCampaign {
+  offer: MarketingTier;
+  name: string;
+  icon: string;
+  boost: number;
+  cost: number;
+  startedAt: number;
+  until: number;
+}
+
+export function activeCampaign(companyId: number, now = Date.now()): ActiveCampaign | null {
+  const raw = kvGet(`marketing_${companyId}`);
+  if (!raw) return null;
+  try {
+    const c = JSON.parse(raw) as ActiveCampaign;
+    return c.until > now ? c : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setCampaign(companyId: number, offer: MarketingOffer, now = Date.now()): ActiveCampaign {
+  const camp: ActiveCampaign = {
+    offer: offer.id,
+    name: offer.name,
+    icon: offer.icon,
+    boost: offer.boost,
+    cost: offer.cost,
+    startedAt: now,
+    until: now + offer.hours * HOUR,
+  };
+  kvSet(`marketing_${companyId}`, JSON.stringify(camp));
+  return camp;
+}
+
 export interface CompanyStats {
   ind: IndustryDef;
   revenuePerHour: number;
+  /** Revenue before an active marketing campaign. */
+  baseRevenuePerHour: number;
   upkeepPerHour: number;
   netPerHour: number;
   pending: number;
   pendingHours: number;
   capped: boolean;
   staffWagePerHour: number;
+  marketing: ActiveCampaign | null;
 }
 
 export function companyStats(comp: CompanyRow, now = Date.now()): CompanyStats {
@@ -23,7 +86,7 @@ export function companyStats(comp: CompanyRow, now = Date.now()): CompanyStats {
   const owner = getUser(comp.owner_id);
   const ib = itemBonuses(owner);
   const repBonus = 1 + (comp.reputation - 50) * 0.002; // 0.9 .. 1.1
-  const rev =
+  const baseRevenuePerHour =
     ind.revenuePerHour *
     (1 + 0.35 * (comp.level - 1)) *
     (1 + 0.45 * (comp.branches - 1)) *
@@ -32,6 +95,8 @@ export function companyStats(comp: CompanyRow, now = Date.now()): CompanyStats {
     (1 + ib.biz) *
     (1 + mods.biz) *
     (1 + Math.max(0, effectiveCharisma(owner) - 10) * 0.004);
+  const camp = activeCampaign(comp.id, now);
+  const rev = baseRevenuePerHour * (1 + (camp?.boost ?? 0));
 
   const staffWagePerHour = comp.staff * ind.staffHireCost * 0.04;
   const upkeep =
@@ -41,7 +106,7 @@ export function companyStats(comp: CompanyRow, now = Date.now()): CompanyStats {
   const pendingHours = Math.min(COLLECT_CAP_HOURS, rawHours);
   const netPerHour = rev - upkeep;
   const pending = Math.max(0, Math.round(netPerHour * pendingHours));
-  return { ind, revenuePerHour: rev, upkeepPerHour: upkeep, netPerHour, pending, pendingHours, capped: rawHours >= COLLECT_CAP_HOURS, staffWagePerHour };
+  return { ind, revenuePerHour: rev, baseRevenuePerHour, upkeepPerHour: upkeep, netPerHour, pending, pendingHours, capped: rawHours >= COLLECT_CAP_HOURS, staffWagePerHour, marketing: camp };
 }
 
 export function companyEmployees(companyId: number): EmployeeRow[] {

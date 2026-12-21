@@ -40,6 +40,7 @@ import { chance, pick, rfloat, rnd, weighted } from '../lib/rng.js';
 import { storeSale } from '../systems/modifiers.js';
 import { LB_CATEGORIES, MEDALS, leaderboardData } from '../systems/leaderboard.js';
 import { NARRATOR, pickLine } from '../lib/narrator.js';
+import { ce } from '../lib/emojis.js';
 import { getStock, holdingRow } from '../systems/market.js';
 import { employeeOf } from '../systems/business.js';
 import { itemBonuses as bonuses } from '../lib/state.js';
@@ -114,7 +115,7 @@ const daily: CommandDef = {
 
     const banner = makeBanner('DAILY REWARD', `Day ${streak} streak — keep it alive!`, 'green', `+${fmt(total)}`);
     const e = embed({
-      title: '🎁 Daily Reward',
+      title: `${ce('calendar', '📅')} Daily Reward`,
       desc: `*${pickLine(NARRATOR.daily)}*${streak > 1 ? `\n*${pickLine(NARRATOR.dailyStreak)}*` : ''}\n\nYou open your daily package and find **${clv(total)}**.${crateText}\n\n**Streak:** 🔥 ${streak} day${streak > 1 ? 's' : ''} (next reward in 20h)\n**Energy:** fully restored ⚡ ${maxEnergy(u)}/${maxEnergy(u)}`,
       color: C.green,
       fields: [
@@ -123,6 +124,135 @@ const daily: CommandDef = {
         { name: 'Surprise bonus', value: `+${fmt(roll)}`, inline: true },
       ],
       footer: 'Streaks reset if you miss 2 days in a row.',
+      banner,
+    });
+    await ctx.reply({ embeds: [e], files: [banner] });
+  },
+};
+
+// ---------------------------------------------------------------- weekly
+const WEEK_MS = 7 * DAY;
+
+const weekly: CommandDef = {
+  name: 'weekly',
+  aliases: ['week'],
+  category: 'Economy',
+  description: 'Claim your weekly payday — a bigger reward on a 7-day timer with its own streak.',
+  usage: 'weekly',
+  slash: {},
+  async execute(ctx) {
+    const u = ctx.u;
+    const now = Date.now();
+    const s = getStats(u);
+    const last = s.last_weekly ?? 0;
+    const since = now - last;
+    if (last && since < WEEK_MS) {
+      await ctx.reply({
+        embeds: [err(`Your weekly payday is not ready yet. Come back in **${fmtDur(WEEK_MS - since)}** (${rel(last + WEEK_MS)}).`)],
+        ephemeral: true,
+      });
+      return;
+    }
+    const streak = last && since < 10 * DAY ? (s.weekly_streak ?? 1) + 1 : 1;
+    s.last_weekly = now;
+    s.weekly_streak = streak;
+    u.stats = JSON.stringify(s);
+    const luck = effectiveLuck(u);
+    const base = 2500 + u.level * 120 + Math.min(streak, 12) * 200;
+    const luckBonus = Math.round(base * Math.min(0.5, luck * 0.005));
+    const total = base + luckBonus;
+    addMoney(u, total, 'weekly', `Weekly reward (streak ${streak})`);
+    addItem(u, 'clover_crate', 1);
+    const items = ['📦 Clover Crate x1'];
+    let streakGift = '';
+    if (streak % 4 === 0) {
+      addItem(u, 'mystery_box', 1);
+      items.push('🎁 Mystery Box x1');
+      streakGift = `\n${ce('gift', '🎁')} **${streak}-week streak bonus:** +1 Mystery Box!`;
+    }
+    incStat(u, 'weeklies');
+    const prevBest = s.best_week_streak ?? 0;
+    incStat(u, 'best_week_streak', Math.max(0, streak - prevBest));
+    const xp = addXP(u, 80);
+    saveUser(u);
+
+    const banner = makeBanner('WEEKLY PAYDAY', `Week ${streak} — the envelope is thicker`, 'green', `+${fmt(total)}`);
+    const e = embed({
+      title: `${ce('gift', '🎁')} Weekly Payday`,
+      desc: `*${pickLine(NARRATOR.weekly)}*${streak > 1 ? `\n*${pickLine(NARRATOR.dailyStreak)}*` : ''}\n\nThe weekly envelope holds **${clv(total)}** and a few extras.${streakGift}\n\n**Streak:** 🔥 ${streak} week${streak > 1 ? 's' : ''} (claim again in 7 days; miss 10+ days and it resets)\n**In the envelope:** ${items.join(' • ')}`,
+      color: C.green,
+      fields: [
+        { name: 'Base', value: clv(base), inline: true },
+        { name: 'Luck bonus', value: `+${fmt(luckBonus)}`, inline: true },
+        { name: 'XP', value: `+${fmt(xp.gained)}`, inline: true },
+      ],
+      footer: 'Weekly, daily and monthly rewards each keep their own timer.',
+      banner,
+    });
+    await ctx.reply({ embeds: [e], files: [banner] });
+  },
+};
+
+// ---------------------------------------------------------------- monthly
+const MONTH_MS = 30 * DAY;
+
+const monthly: CommandDef = {
+  name: 'monthly',
+  aliases: ['month'],
+  category: 'Economy',
+  description: 'Claim your monthly payday — the big envelope, on a 30-day timer.',
+  usage: 'monthly',
+  slash: {},
+  async execute(ctx) {
+    const u = ctx.u;
+    const now = Date.now();
+    const s = getStats(u);
+    const last = s.last_monthly ?? 0;
+    const since = now - last;
+    if (last && since < MONTH_MS) {
+      await ctx.reply({
+        embeds: [err(`Your monthly payday is not ready yet. Come back in **${fmtDur(MONTH_MS - since)}** (${rel(last + MONTH_MS)}).`)],
+        ephemeral: true,
+      });
+      return;
+    }
+    const streak = last && since < 45 * DAY ? (s.monthly_streak ?? 1) + 1 : 1;
+    s.last_monthly = now;
+    s.monthly_streak = streak;
+    u.stats = JSON.stringify(s);
+    const luck = effectiveLuck(u);
+    const base = 12000 + u.level * 300 + Math.min(streak, 12) * 500;
+    const luckBonus = Math.round(base * Math.min(0.5, luck * 0.005));
+    const total = base + luckBonus;
+    addMoney(u, total, 'monthly', `Monthly reward (streak ${streak})`);
+    addItem(u, 'clover_crate', 2);
+    addItem(u, 'mystery_box', 1);
+    addItem(u, 'greater_luck', 1);
+    addItem(u, 'fortune_potion', 1);
+    const items = ['📦 Clover Crate x2', '🎁 Mystery Box x1', '🍀 Four-Leaf Elixir x1', '🔮 Fortune Tonic x1'];
+    let streakGift = '';
+    if (streak % 3 === 0) {
+      addItem(u, 'golden_clover', 1);
+      items.push('🌟 Golden Clover x1');
+      streakGift = `\n${ce('crown', '👑')} **${streak}-month streak bonus:** a Golden Clover! The valley is impressed, quietly.`;
+    }
+    incStat(u, 'monthlies');
+    const prevBest = s.best_month_streak ?? 0;
+    incStat(u, 'best_month_streak', Math.max(0, streak - prevBest));
+    const xp = addXP(u, 220);
+    saveUser(u);
+
+    const banner = makeBanner('MONTHLY PAYDAY', `Month ${streak} — the books close in your favour`, 'gold', `+${fmt(total)}`);
+    const e = embed({
+      title: `${ce('crown', '👑')} Monthly Payday`,
+      desc: `*${pickLine(NARRATOR.monthly)}*\n\nThirty days of small decisions, counted up: **${clv(total)}** and a proper hamper of extras.${streakGift}\n\n**Streak:** 🔥 ${streak} month${streak > 1 ? 's' : ''} (claim again in 30 days; miss 45+ days and it resets)\n**In the hamper:** ${items.join(' · ')}`,
+      color: C.gold,
+      fields: [
+        { name: 'Base', value: clv(base), inline: true },
+        { name: 'Luck bonus', value: `+${fmt(luckBonus)}`, inline: true },
+        { name: 'XP', value: `+${fmt(xp.gained)}`, inline: true },
+      ],
+      footer: 'Monthly, weekly and daily rewards each keep their own timer.',
       banner,
     });
     await ctx.reply({ embeds: [e], files: [banner] });
@@ -1060,6 +1190,8 @@ export function shiftPay(jobId: string, jobLevel: number, u: UserRow): number {
 register(
   balance,
   daily,
+  weekly,
+  monthly,
   profile,
   bank,
   deposit,

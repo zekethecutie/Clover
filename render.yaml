@@ -1,4 +1,4 @@
-# Render Blueprint for Clover (dashboard + Discord bot in one web service)
+# Render Blueprint for Clover (Discord bot + field guide site in one web service)
 # Docs: https://render.com/docs/blueprint-spec
 #
 # Database:
@@ -29,12 +29,8 @@ services:
         sync: false
       - key: DISCORD_CLIENT_ID
         sync: false
-      - key: DISCORD_CLIENT_SECRET
-        sync: false
       - key: PUBLIC_URL
         sync: false
-      - key: SESSION_SECRET
-        generateValue: true
       - key: DATABASE_URL
         sync: false
       - key: CLOUD_SYNC_SECONDS

@@ -11,3 +11,4 @@ import './moderation.js';
 import './community.js';
 import './pets.js';
 import './lottery.js';
+import './onboarding.js';

@@ -11,6 +11,7 @@ import {
   effectiveCharisma,
   effectiveLuck,
   getCompany,
+  getStats,
   getUser,
   incStat,
   itemBonuses,
@@ -73,11 +74,32 @@ const work: CommandDef = {
       // Complete the shift
       const mods = globalMods(now);
       const basePay = shiftPay(job.id, u.job_level, u);
-      const pay = Math.round(basePay * (1 + mods.pay));
-      addMoney(u, pay, 'work', `${job.name} shift at ${job.company}`);
+      const charisma = effectiveCharisma(u);
+      const luck = effectiveLuck(u);
+
+      // Shift grade: Stamina, Charisma and Luck roll into a performance score.
+      const roll = rnd(0, 60) + Math.round((u.attr_stamina - 10) * 1.6) + Math.round((charisma - 10) * 1.2) + Math.round(luck * 0.8);
+      const grade: 'S' | 'A' | 'B' | 'C' = roll >= 115 ? 'S' : roll >= 90 ? 'A' : roll >= 62 ? 'B' : 'C';
+      const gradeMult = grade === 'S' ? 1.2 : grade === 'A' ? 1.1 : grade === 'B' ? 1 : 0.95;
+
+      // Reliability: finish shifts without long gaps and earn up to +15%.
+      const sStats = getStats(u);
+      const prevFinish = sStats.last_shift_finish ?? 0;
+      const promptWindow = job.cooldownSec * 1000 + job.shiftSec * 1000 + 15 * 60_000;
+      const reliability = prevFinish && now - prevFinish <= promptWindow ? (sStats.work_reliability ?? 1) + 1 : 1;
+      const reliabilityBonus = Math.min(0.15, Math.max(0, reliability - 1) * 0.02);
+      sStats.last_shift_finish = now;
+      sStats.work_reliability = reliability;
+      u.stats = JSON.stringify(sStats);
+
+      // Tips come from Charisma and are a little better on an S-grade shift.
+      const tips = Math.round(basePay * Math.min(0.15, Math.max(0, charisma - 10) * 0.006) * (grade === 'S' ? 1.25 : 1));
+
+      const pay = Math.round(basePay * gradeMult * (1 + mods.pay) * (1 + reliabilityBonus)) + tips;
+      addMoney(u, pay, 'work', `${job.name} shift at ${job.company} (grade ${grade})`);
 
       // Job XP and promotion
-      const jobXpGain = rnd(22, 34);
+      const jobXpGain = rnd(22, 34) + (grade === 'S' ? 8 : grade === 'A' ? 4 : 0);
       u.job_xp += jobXpGain;
       let promoted = 0;
       let xpNeed = JOB_XP_NEED + (u.job_level - 1) * 60;
@@ -110,12 +132,15 @@ const work: CommandDef = {
       u.last_work = now;
       saveUser(u);
 
-      const banner = makeBanner('SHIFT COMPLETE', `${job.icon} ${job.name} at ${job.company}`, 'green', `+${fmt(pay)}`);
+      const banner = makeBanner('SHIFT COMPLETE', `${job.icon} ${job.name} at ${job.company}`, grade === 'C' ? 'orange' : 'green', `+${fmt(pay)}`);
       const e = embed({
         title: `${job.icon} Shift complete!`,
-        desc: `*${pickLine(NARRATOR.workOut)}*\nYou clocked out at **${job.company}** and earned **${clv(pay)}**.${dropText}`,
-        color: C.green,
+        desc: `*${pickLine(NARRATOR.workOut)}*\nYou clocked out at **${job.company}** and earned **${clv(pay)}**.${dropText}\n\n*${pickLine(NARRATOR.workGrade[grade])}*`,
+        color: grade === 'C' ? C.orange : C.green,
         fields: [
+          { name: '📋 Shift grade', value: `**${grade}** • pay ×${gradeMult.toFixed(2)}`, inline: true },
+          { name: '💁 Tips', value: `+${fmt(tips)} 🍀`, inline: true },
+          { name: '📆 Reliability', value: `${reliability} shift${reliability > 1 ? 's' : ''} (+${Math.round(reliabilityBonus * 100)}%)`, inline: true },
           { name: 'Job XP', value: `+${jobXpGain} (${fmt(u.job_xp)}/${fmt(xpNeed)})`, inline: true },
           { name: 'Level XP', value: `+${fmt(xpRes.gained)}${xpRes.levels ? ` • ⬆️ Level ${u.level}!` : ''}`, inline: true },
           { name: 'Job rank', value: `${jobLevelLabel(u.job_level)} • Lv ${u.job_level}`, inline: true },
