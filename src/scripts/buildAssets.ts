@@ -66,11 +66,23 @@ async function main(): Promise<void> {
     ['@fontsource/dm-sans/files/dm-sans-latin-700-normal.woff2', 'DMSans-700.woff2'],
     ['@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2', 'JetBrainsMono-500.woff2'],
     ['@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2', 'JetBrainsMono-700.woff2'],
+    ['@fontsource/silkscreen/files/silkscreen-latin-400-normal.woff2', 'Silkscreen-400.woff2'],
+    ['@fontsource/silkscreen/files/silkscreen-latin-700-normal.woff2', 'Silkscreen-700.woff2'],
+    ['@fontsource/dotgothic16/files/dotgothic16-latin-400-normal.woff2', 'DotGothic16-400.woff2'],
   ];
   for (const [from, to] of fonts) {
     const src = path.join(root, 'node_modules', from);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(outFonts, to));
     else console.warn('missing font:', from);
+  }
+
+  // 3b. Three.js vendor files for the browser world (imported as ES modules from /static/vendor/three)
+  const outThree = path.join(root, 'public', 'vendor', 'three');
+  fs.mkdirSync(outThree, { recursive: true });
+  for (const f of ['three.module.js', 'three.core.js']) {
+    const src = path.join(root, 'node_modules', 'three', 'build', f);
+    if (fs.existsSync(src)) fs.copyFileSync(src, path.join(outThree, f));
+    else console.warn('missing three build file:', f);
   }
 
   // 4. Pixel clover mark (SVG + PNG favicons)

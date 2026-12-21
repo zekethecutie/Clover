@@ -6,7 +6,8 @@ import { get } from '../db.js';
 import { allCommands } from '../lib/registry.js';
 import { cloudStatus } from '../systems/cloudSync.js';
 import { leaderboardData } from '../systems/leaderboard.js';
-import { sitePage, type SiteData } from './pages.js';
+import { sitePage, worldPage, type SiteData } from './pages.js';
+import { registerApi } from './api.js';
 
 let botClient: Client | null = null;
 export function setWebClient(c: Client | null): void {
@@ -51,6 +52,18 @@ app.get('/', (_req, res) => {
     res.status(500).type('text').send('Something went wrong while loading the field guide.');
   }
 });
+
+app.get('/world', (_req, res) => {
+  try {
+    res.type('html').send(worldPage(buildSite()));
+  } catch (e) {
+    console.error('[web /world]', e);
+    res.status(500).type('text').send('Something went wrong while loading Clover World.');
+  }
+});
+
+// API + Discord OAuth login (registered before the 404s)
+registerApi(app);
 
 app.get('/invite', (_req, res) => res.redirect(inviteUrl()));
 
@@ -109,7 +122,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
 
 export function startWebServer(): void {
   app.listen(config.port, '0.0.0.0', () => {
-    console.log(`🌐 Field guide running on http://localhost:${config.port} (public: ${config.publicUrl})`);
+    console.log(`🌐 Field guide + Clover World running on http://localhost:${config.port} (public: ${config.publicUrl})`);
   });
 }
 

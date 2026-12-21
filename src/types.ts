@@ -104,6 +104,7 @@ export interface AuctionRow {
   current_bidder: string | null;
   end_at: number;
   status: string;
+  qty: number;
   created_at: number;
 }
 
@@ -125,4 +126,31 @@ export interface PetRow {
   last_fed: number;
   last_play: number;
   adopted_at: number;
+}
+
+export interface CollectionRow {
+  user_id: string;
+  item_key: string;
+  qty: number;
+  cost_basis: number;
+  acquired_at: number;
+}
+
+export interface RelationshipRow {
+  user_id: string;
+  other_id: string;
+  kind: 'spouse' | 'parent' | string;
+  status: 'active' | 'ended' | string;
+  since: number;
+}
+
+export interface OfficeRow {
+  user_id: string;
+  name: string;
+  tier: number;
+  wall: string;
+  floor: string;
+  furniture: string;
+  created_at: number;
+  updated_at: number;
 }

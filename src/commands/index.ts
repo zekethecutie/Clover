@@ -12,3 +12,8 @@ import './community.js';
 import './pets.js';
 import './lottery.js';
 import './onboarding.js';
+import './collect.js';
+import './trade.js';
+import './life.js';
+import './world.js';
+import './duels.js';

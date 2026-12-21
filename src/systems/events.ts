@@ -3,6 +3,9 @@ import { config } from '../config.js';
 import { all, get, jparse, kvGet, kvSet, run } from '../db.js';
 import type { AuctionRow, GuildRow, UserRow, WorldEventRow } from '../types.js';
 import { ITEMS } from '../data/items.js';
+import { COLLECTIBLES, TREND_LABEL } from '../data/collectibles.js';
+import { collectibleValue } from './collectValue.js';
+import { addCollectible } from './collectibles.js';
 import { pick, rfloat, rnd, weighted } from '../lib/rng.js';
 import { fmtDur, HOUR, MINUTE } from '../lib/time.js';
 import { addItem, addMoney, addXP, consumeShield, incStat, saveUser } from '../lib/state.js';
@@ -89,19 +92,53 @@ export function listEvents(now = Date.now()): { id: number; type: string; title:
 
 // ---------------- Auction logic ----------------
 
-const AUCTION_POOL: { key: string; title: string; kind: 'item' | 'cash' | 'luck' | 'item_bundle'; desc: string; value: number; start: number; qty?: number; theme: BannerTheme }[] = [
-  { key: 'clover_relic', title: 'Clover Relic', kind: 'item', desc: 'An ancient carved stone clover, pulled from a tomb in the hills. Museum-grade.', value: 45000, start: 12000, theme: 'gold' },
+interface AuctionLot {
+  key: string;
+  title: string;
+  kind: 'item' | 'cash' | 'luck' | 'item_bundle' | 'collectible';
+  desc: string;
+  value: number;
+  start: number;
+  qty: number;
+  theme: BannerTheme;
+}
+
+/** Special lots that are not collectibles: deeds, bundles, cash and permanent upgrades. */
+const AUCTION_POOL: AuctionLot[] = [
+  { key: 'gold_mine_claim', title: 'Gold Mine Claim', kind: 'item', qty: 1, desc: 'A gold mine was found in the hills! The claim rights go to the highest bidder. Use the deed to collect 45,000 🍀 of ore.', value: 45000, start: 10000, theme: 'gold' },
+  { key: 'land_deed', title: 'Clover Valley Land Deed', kind: 'item', qty: 1, desc: 'A real plot of valley land. A collector piece with a solid floor under its value.', value: 25000, start: 6000, theme: 'green' },
   { key: 'gold_bar', title: 'Gold Bar Bundle (x5)', kind: 'item_bundle', qty: 5, desc: 'Five 1kg bars of .999 fine gold from a vault in Clover Valley.', value: 60000, start: 15000, theme: 'gold' },
   { key: 'mystery_box', title: 'Mystery Box Crate (x3)', kind: 'item_bundle', qty: 3, desc: 'Three velvet mystery boxes. Each one holds a random prize.', value: 9000, start: 2200, theme: 'purple' },
-  { key: 'gold_mine_claim', title: 'Gold Mine Claim', kind: 'item', desc: 'A gold mine was found in the hills! The claim rights go to the highest bidder. Use the deed to collect 45,000 🍀 of ore.', value: 45000, start: 10000, theme: 'gold' },
-  { key: 'cash', title: 'Treasure Chest of Clovers', kind: 'cash', desc: 'A chest of 30,000 🍀 pulled from a sunken ship. Highest bid takes it all.', value: 30000, start: 8000, theme: 'green' },
-  { key: 'luck', title: 'Permanent Lucky Charm', kind: 'luck', desc: 'A charm that permanently raises your Luck by +2. A rare, lasting upgrade.', value: 40000, start: 10000, theme: 'teal' },
+  { key: 'clover_relic', title: 'Clover Relic', kind: 'item', qty: 1, desc: 'An ancient carved stone clover, pulled from a tomb in the hills. Museum-grade.', value: 45000, start: 12000, theme: 'gold' },
+  { key: 'cash', title: 'Treasure Chest of Clovers', kind: 'cash', qty: 1, desc: 'A chest of 30,000 🍀 pulled from a sunken ship. Highest bid takes it all.', value: 30000, start: 8000, theme: 'green' },
+  { key: 'luck', title: 'Permanent Lucky Charm', kind: 'luck', qty: 1, desc: 'A charm that permanently raises your Luck by +2. A rare, lasting upgrade.', value: 40000, start: 10000, theme: 'teal' },
   { key: 'greater_luck', title: 'Four-Leaf Elixir Set', kind: 'item_bundle', qty: 3, desc: 'Three bottles of Four-Leaf Elixir. +35 Luck each.', value: 7200, start: 1800, theme: 'green' },
+  { key: 'hp_silver', title: 'Silver Star Headphones (cosmetic)', kind: 'item', qty: 1, desc: 'A wearable cosmetic for your low-poly cat: grey headphones with floating silver stars.', value: 3200, start: 700, theme: 'blue' },
+  { key: 'back_umbrella', title: 'Leaf Umbrella (cosmetic)', kind: 'item', qty: 1, desc: 'A tall curved leaf umbrella for your low-poly cat. Extremely chill.', value: 3600, start: 800, theme: 'green' },
 ];
+
+/** Pick a collectible lot: real stuff whose value rises and falls on its own trend curve. */
+function collectibleLot(now: number): AuctionLot {
+  const def = pick(COLLECTIBLES);
+  const value = collectibleValue(def.key, now);
+  const theme: BannerTheme = def.category === 'gold' ? 'gold' : def.category === 'luxury' || def.rarity === 'legendary' ? 'purple' : def.category === 'fashion' ? 'orange' : def.category === 'tech' ? 'blue' : 'teal';
+  return {
+    key: def.key,
+    title: def.name,
+    kind: 'collectible',
+    qty: 1,
+    desc: `${def.desc}\n\n*${TREND_LABEL[def.trend]} · live market value ${fmt(value)} 🍀. ${def.lore}*`,
+    value,
+    start: Math.max(100, Math.round(value * rfloat(0.5, 0.65) / 10) * 10),
+    theme,
+  };
+}
 
 export async function spawnAuction(now = Date.now()): Promise<AuctionRow | null> {
   if (activeAuctions(now).length >= 2) return null;
-  const a = pick(AUCTION_POOL);
+  // Most lots are collectibles (digicams, plush cats, AI chips, gold, vinyl, sneakers...),
+  // with special deeds, bundles and upgrades mixed in.
+  const a: AuctionLot = Math.random() < 0.62 ? collectibleLot(now) : pick(AUCTION_POOL);
   const endAt = now + 6 * MINUTE;
   const ev = run(
     'INSERT INTO world_events (type, title, description, data, starts_at, ends_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -114,8 +151,8 @@ export async function spawnAuction(now = Date.now()): Promise<AuctionRow | null>
     now,
   );
   const res = run(
-    `INSERT INTO auctions (event_id, item_key, title, description, kind, value, current_bid, current_bidder, end_at, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, 'active', ?)`,
+    `INSERT INTO auctions (event_id, item_key, title, description, kind, value, current_bid, current_bidder, end_at, status, qty, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, 'active', ?, ?)`,
     ev.lastId,
     a.key,
     a.title,
@@ -124,6 +161,7 @@ export async function spawnAuction(now = Date.now()): Promise<AuctionRow | null>
     a.value,
     a.start,
     endAt,
+    a.qty,
     now,
   );
   const id = res.lastId;
@@ -182,13 +220,20 @@ export function placeBid(bidder: UserRow, auctionId: number, amount: number, now
 }
 
 function deliverAuctionReward(a: AuctionRow, winner: UserRow): string {
+  const qty = Math.max(1, a.qty ?? 1);
+  if (a.kind === 'collectible') {
+    addCollectible(winner.user_id, a.item_key, qty, a.current_bid);
+    incStat(winner, 'auctions_won');
+    const def = COLLECTIBLES.find((c) => c.key === a.item_key);
+    return `${def?.icon ?? '🗃️'} **${def?.name ?? a.title}** x${qty} — added to your collection (live value **${fmt(collectibleValue(a.item_key))} 🍀**). See \`collect\`.`;
+  }
   if (a.kind === 'item') {
-    addItem(winner, a.item_key, 1);
-    return `${ITEMS[a.item_key]?.icon ?? '🎁'} **${ITEMS[a.item_key]?.name ?? a.item_key}**`;
+    addItem(winner, a.item_key, qty);
+    return `${ITEMS[a.item_key]?.icon ?? '🎁'} **${ITEMS[a.item_key]?.name ?? a.item_key}**${qty > 1 ? ` x${qty}` : ''}`;
   }
   if (a.kind === 'item_bundle') {
-    addItem(winner, a.item_key, 5);
-    return `**${ITEMS[a.item_key]?.name ?? a.item_key}** x5`;
+    addItem(winner, a.item_key, qty);
+    return `**${ITEMS[a.item_key]?.name ?? a.item_key}** x${qty}`;
   }
   if (a.kind === 'cash') {
     addMoney(winner, a.value, 'auction_win', `Auction win: ${a.title}`);
@@ -211,7 +256,7 @@ export async function settleAuction(a: AuctionRow, now = Date.now()): Promise<vo
   const winner = get<UserRow>('SELECT * FROM users WHERE user_id = ?', a.current_bidder);
   if (!winner) return;
   const reward = deliverAuctionReward(a, winner);
-  incStat(winner, 'auctions_won');
+  if (a.kind !== 'collectible') incStat(winner, 'auctions_won');
   addXP(winner, 60);
   saveUser(winner);
   await announceEvent(

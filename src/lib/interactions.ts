@@ -46,6 +46,32 @@ export async function handleComponent(i: ComponentInteraction): Promise<void> {
       await handleOnboardButton(i);
       return;
     }
+    if (root === 'trade' && i.isButton()) {
+      const id = parts[2] ?? '';
+      const acts = await import('./componentActions.js');
+      if (parts[1] === 'accept') await acts.tradeAccept(i, id);
+      else if (parts[1] === 'decline') await acts.tradeDecline(i, id);
+      return;
+    }
+    if (root === 'look') {
+      const { handleLook } = await import('../systems/avatarView.js');
+      await handleLook(i as any);
+      return;
+    }
+    if (root === 'game' && i.isButton()) {
+      const fromId = parts[2] ?? '';
+      const duels = await import('../commands/duels.js');
+      if (parts[1] === 'accept_duel') await duels.acceptDuel(i, fromId);
+      else if (parts[1] === 'decline_duel') await duels.declineDuel(i, fromId);
+      return;
+    }
+    if (root === 'life' && i.isButton()) {
+      const fromId = parts[2] ?? '';
+      const acts = await import('./componentActions.js');
+      if (parts[1] === 'accept_marry') await acts.marryAccept(i, fromId);
+      else if (parts[1] === 'decline_marry') await acts.marryDecline(i, fromId);
+      return;
+    }
     if (root === 'poll' && i.isButton()) {
       const messageId = parts[1] ?? '';
       const idx = Number(parts[2]);

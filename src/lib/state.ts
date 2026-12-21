@@ -4,6 +4,7 @@ import type { CompanyRow, Effect, GuildRow, UserRow } from '../types.js';
 import { ITEMS, type ItemDef } from '../data/items.js';
 import { findIndustry } from '../data/industries.js';
 import { globalMods } from '../systems/modifiers.js';
+import { collectionValueOf } from '../systems/collectValue.js';
 
 export const ENERGY_REGEN_MS = 20_000;
 export const INTEREST_PERIOD_MS = 6 * 3600_000;
@@ -360,7 +361,9 @@ export function inventoryValue(u: UserRow): number {
 }
 
 export function netWorth(u: UserRow): number {
-  return Math.round(u.wallet + u.bank + portfolioValue(u.user_id) + companyBookValue(getCompany(u.user_id)) + inventoryValue(u));
+  return Math.round(
+    u.wallet + u.bank + portfolioValue(u.user_id) + companyBookValue(getCompany(u.user_id)) + inventoryValue(u) + collectionValueOf(u.user_id),
+  );
 }
 
 export function itemDef(key: string): ItemDef | undefined {

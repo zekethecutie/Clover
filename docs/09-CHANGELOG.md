@@ -1,0 +1,45 @@
+# 09 · Changelog / work log
+
+Newest at the top. One entry per session or meaningful change: what was done, what was checked, what remains.
+
+## 2026-12-21 — Version 2.0.0 "Clover World" phase
+
+### Added
+- **Collectibles economy:** `src/data/collectibles.ts` (18 collectibles with up/down/wave/hype/steady trends), `systems/collectValue.ts` (live value curves, quotes, sparklines, collection value), `systems/collectibles.ts` (buy/sell with 2% fee, holdings), `commands/collect.ts` (view/buy/sell/info), `collections` table + cloud mirror. Gold bullion tracks the live GOLD price.
+- **Trading:** `systems/trading.ts` (asset parsing incl. cash/items/collectibles, offer kv store, `executeTrade`), `commands/trade.ts` (give/want with Accept/Decline buttons), button handlers in `componentActions.ts`.
+- **Auctions:** `systems/events.ts` now spawns collectible/special lots + qty delivery; `auctions.qty` column.
+- **Family & relationships:** `relationships` table, `systems/relations.ts`, `commands/life.ts` (`marry` 5,000 🍀, `divorce` 2,500 🍀, `adopt` level 5+, max 3 children, `disown`, `family`, `hug`/`pat`), proposal buttons in `componentActions.ts`, **family portrait image** in `family`.
+- **Properties:** `offices` table, `systems/offices.ts`, `OFFICE_TIERS` expanded to 8 (… Clover Tower Floor → Clover Suburb House → Aero Glass Villa → Clover Hills Mansion; kinds room/office/house/mansion), 11 themes (incl. Aero Gloss, Y2K Chrome, Goth Noir, Punk Concrete, Sakura Soft), 18 furniture pieces, `office` command (aliases room/desk/home/house/mansion/property), company revenue + staff bonuses wired, furniture placement limits.
+- **Wardrobe & cosmetics:** slots expanded to 8 (`hair`, `hat`, `headphones`, `outfit`, `shoe`, `face`, `accessory`, `back`); 10 fur colours; **60 wearables** total (Y2K, goth, punk, cute, aero, preppy, everyday, respectful Festival Happi Coat and Hanbok-Inspired Day Dress); new faces as 2D drawings (smile, star, wink, shy, smug).
+- **Low-poly renderer** `src/lib/lowpoly.ts` rewritten/extended: `renderCatPng`, `renderOfficePng` (skyline for big tiers, default sofa+kitchen for houses/mansions, badge without emoji), **`renderBattlePng`**, **`renderFamilyPng`**; digicam overlay shared by all.
+- **Interactive avatar viewer:** `systems/avatarView.ts` (`buildLookPayload`, `handleLook`) — `look` now posts the cat portrait with a StringSelectMenu of owned cosmetics + Fur ◀ ▶ / Mood / Surprise me / Take all off buttons + website link, and updates the image live. Routed via `look:*` in `lib/interactions.ts`.
+- **Fun commands:** `commands/duels.ts` — `duel @user [bet]` (50–25,000 🍀, zero-sum, accept/decline buttons, versus poster, stats), `rizz @user` (instant rizz battle poster, pink/sky palette, win/loss stats); `systems/games.ts` (`stylePoints`, `runDuel`, `settleDuel`).
+- **Website:** `src/web/pages.ts` rewritten — new Y2K field guide (`sitePage`) and 3D city page (`worldPage`); `public/site.css` rewritten (soft Y2K + Frutiger Aero design system, responsive, reduced motion); new `public/world.css` and `public/world.js` (Three.js city, low-poly cat with 2D faces, walkable controls, clover pickups, room interior, wardrobe/shop/room panels, login card, OSD clock).
+- **Web API & auth:** `src/web/auth.ts`, `src/web/api.ts` (catalog, me, link code redeem, logout, Discord OAuth2 login/callback, avatar save, office design, upgrade, shop buy), registered in `src/web/server.ts`; `/world` route.
+- **Assets:** `src/scripts/buildArt.ts` (`npm run art`) generating `public/art/*.png` (7 cat looks, office, house, mansion, battle, family); `buildAssets.ts` now copies Silkscreen + DotGothic16 fonts and Three.js vendor files (`public/vendor/three/three.module.js`, `three.core.js`).
+- **Onboarding:** 6-card tour, starter kit includes `fit_black`; achievement contexts cover collectibles, properties, marriage.
+- **Docs:** `docs/` (goals, prompts, understanding, plan, architecture, handoff, design, skills, changelog) + root `CLAUDE.md`; README, `.env.example`, `render.yaml` refreshed.
+
+### Changed / fixed
+- Removed stray duplicate `/api/link` 405 route in `api.ts`; cleaned OAuth callback.
+- Office OSD badge no longer uses emoji (Poppins lacks emoji glyphs).
+- Battle poster score pills moved inside card corners so they no longer overlap the subtitle.
+- `upgradeOffice` max-tier message now references Clover Hills Mansion.
+- Hero cam OSD duplicates removed (the rendered PNG already has its own OSD); family polaroid now uses the real `family.png` render instead of emoji art; polaroid image height fixed (`height:auto`).
+- World: spawn moved off the lamp line, initial facing toward the camera, room point light added, static cache-busting `?v=` in `pages.ts` (now `world.js?v=6`), room light tuned from 34 to 30 with higher forward position.
+- `src/data/offices.ts` rewritten; `src/data/items.ts` cosmetics expanded; `src/systems/offices.ts` slot validation reads `WEAR_SLOTS`.
+
+### Checked
+- `npm run build` — passes (tsc).
+- Offline smoke (`scripts/smoke.mjs`, temp `data/smoke.db`): collectible buy/sell, collection value, trade execution (cash for item), marriage/adoption/family/disown/divorce, equip hair/face/shoes, 7 office upgrades to mansion tier (bonus 15%, staff +3), theme/name/furniture placement, `look` payload has 3 component rows, `settleDuel`, **all 60 wearable previews render at 128px** — all pass.
+- `npm run art` — 12 PNGs generated and visually inspected (hero cat, goth, y2k, punk, off/mansion/house interiors, battle poster, family portrait).
+- Browser (preview browser, 1440×900 and narrow): field guide sections render; `/world` loads the 3D city with no page errors; guest walk works; link code `WORLD1` logged in (250,300 🍀 test wallet); wardrobe equip/fur changes saved via API; room tab entered the 3D room, placed CRT desk, applied Aero Gloss theme, renamed to "Aero Nook"; shop lists 60 wearables + 18 furniture.
+
+### Not checked / left open
+- Real Discord client run (no bot token in VM): `look` buttons/menu, `duel` accept flow, `rizz`, `family` portrait delivery, `office upgrade` delivery, `/start` tour text.
+- Discord OAuth end-to-end (no client secret configured locally).
+- Deployment on Render with real env vars.
+
+### Earlier work (before this phase, summarized)
+- Base bot: economy, jobs, businesses, market, gambling, trivia/fishing/quests, pets, lottery, polls, secrets, achievements, moderation, onboarding, leaderboard, narration, cloud sync, field guide site (commit `0845149`; PR #1 open).
+- Earlier in this phase (uncommitted until now): collectibles/trading/family/office systems and initial look/interactive work.

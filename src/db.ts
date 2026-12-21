@@ -178,6 +178,7 @@ export function initSchema(): void {
     current_bidder TEXT,
     end_at INTEGER NOT NULL,
     status TEXT NOT NULL DEFAULT 'active',
+    qty INTEGER NOT NULL DEFAULT 1,
     created_at INTEGER NOT NULL
   );
 
@@ -253,9 +254,54 @@ export function initSchema(): void {
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS collections (
+    user_id TEXT NOT NULL,
+    item_key TEXT NOT NULL,
+    qty INTEGER NOT NULL DEFAULT 0,
+    cost_basis REAL NOT NULL DEFAULT 0,
+    acquired_at INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, item_key)
+  );
+
+  CREATE TABLE IF NOT EXISTS relationships (
+    user_id TEXT NOT NULL,
+    other_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active',
+    since INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, other_id, kind)
+  );
+  CREATE INDEX IF NOT EXISTS idx_relationships_other ON relationships (other_id, kind, status);
+
+  CREATE TABLE IF NOT EXISTS offices (
+    user_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL DEFAULT 'My Room',
+    tier INTEGER NOT NULL DEFAULT 0,
+    wall TEXT NOT NULL DEFAULT 'mint_tile',
+    floor TEXT NOT NULL DEFAULT 'mint_tile',
+    furniture TEXT NOT NULL DEFAULT '[]',
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS link_codes (
+    code TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    used INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS web_sessions (
+    sid TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
   `);
 
   // migrations for databases created by older versions
   ensureColumn('users', 'last_guild_id', 'TEXT');
+  ensureColumn('auctions', 'qty', 'INTEGER NOT NULL DEFAULT 1');
   db.exec('CREATE INDEX IF NOT EXISTS idx_users_last_guild ON users (last_guild_id)');
 }

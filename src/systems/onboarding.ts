@@ -11,9 +11,11 @@ import { INDUSTRIES } from '../data/industries.js';
 import { STOCK_SEED } from '../data/stocks.js';
 import { PET_SPECIES } from '../data/pets.js';
 import { SECRET_CODES } from '../data/secrets.js';
+import { COLLECTIBLES } from '../data/collectibles.js';
+import { FURNITURE, OFFICE_TIERS } from '../data/offices.js';
 import { config } from '../config.js';
 
-export const ONBOARD_LAST_PAGE = 4;
+export const ONBOARD_LAST_PAGE = 5;
 
 export const STARTER_KIT = {
   cash: 600,
@@ -21,6 +23,7 @@ export const STARTER_KIT = {
     ['coffee', 1],
     ['luck_potion', 1],
     ['clover_crate', 1],
+    ['fit_black', 1],
   ] as [string, number][],
 };
 
@@ -77,14 +80,11 @@ function navRow(page: number, extra?: ButtonBuilder): ActionRowBuilder<ButtonBui
   if (top.components.length) rows.push(top);
   if (page > 0) {
     const bottom = new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder()
-        .setCustomId(`onboard:goto:${page - 1}`)
-        .setLabel('Back')
-        .setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`onboard:goto:${page - 1}`).setLabel('Back').setStyle(ButtonStyle.Secondary),
       new ButtonBuilder().setCustomId('onboard:skip').setLabel('Skip tour').setStyle(ButtonStyle.Secondary),
     );
     rows.push(bottom);
-  } else if (page === 0) {
+  } else {
     const bottom = new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder().setCustomId('onboard:skip').setLabel('I know my way around').setStyle(ButtonStyle.Secondary),
     );
@@ -98,7 +98,8 @@ export function onboardingView(page: number, u: UserRow): OnboardView {
   const p = Math.max(0, Math.min(ONBOARD_LAST_PAGE, Math.floor(page)));
   const prefix = 'c?';
   const total = ONBOARD_LAST_PAGE + 1;
-  const footer = `Card ${p + 1} of ${total} • Every command also works as a slash command`;
+  const footer = `Card ${p + 1} of ${total} • Every command works with ${prefix} and as a slash command`;
+  const site = config.publicUrl.replace(/\/+$/, '');
 
   if (p === 0) {
     const claimed = hasStarterKit(u);
@@ -110,10 +111,10 @@ export function onboardingView(page: number, u: UserRow): OnboardView {
       .setDisabled(claimed);
     const e = embed({
       title: `${ce('leaf')} Welcome to Clover Valley`,
-      desc: `*${pickLine(NARRATOR.onboarding)}*\n\nClover is an economy that lives in Discord. You work shifts, build a company, trade on a moving market, play a few games, and collect a little something every day.\n\n**First, the starter kit:** ${fmt(STARTER_KIT.cash)} 🍀, a coffee, a Luck potion and a Clover Crate. ${claimed ? `✅ Already in your bag. You are holding **${clv(u.wallet)}**.` : 'One per player, free, no catch.'}`,
+      desc: `*${pickLine(NARRATOR.onboarding)}*\n\nClover is a whole little life that lives in Discord: a currency, real jobs, companies, a market, collectibles, a low-poly cat you can dress, an office you can build, a family tree and a town that keeps ticking while you sleep.\n\n**First, the starter kit:** ${fmt(STARTER_KIT.cash)} 🍀, a coffee, a Luck potion, a Clover Crate and a **Minimal Black Tee** for your cat. ${claimed ? `✅ Already in your bag. You are holding **${clv(u.wallet)}**.` : 'One per player, free, no catch.'}`,
       color: C.green,
       fields: [
-        { name: "What you'll learn in 4 cards", value: `1. Your money, day by day\n2. Work & build something\n3. Play, pets & secrets\n4. Where to find everything`, inline: false },
+        { name: 'The tour: 5 short cards', value: `1. The Clover — your money\n2. Work & career tracks\n3. Business, offices & the market\n4. Your cat, your room, your family\n5. Day one checklist`, inline: false },
       ],
       footer,
     });
@@ -122,14 +123,15 @@ export function onboardingView(page: number, u: UserRow): OnboardView {
 
   if (p === 1) {
     const e = embed({
-      title: `${ce('calendar')} Your money, day by day`,
-      desc: 'Three rewards sit on different clocks. None of them cost anything, and each one keeps its own streak.',
+      title: `${ce('coin')} The Clover — your money`,
+      desc: `Clovers (🍀) are the only currency in the valley. You earn them, save them, spend them, invest them and sometimes drop them on the pavement. Every number in Clover is in Clovers.\n\n**Three free clocks feed your wallet:**`,
       color: C.green,
       fields: [
         { name: `${ce('calendar', '📅')} \`daily\` — every 20 hours`, value: 'A few hundred clovers, more with streaks and Luck. Also refills your energy to full. Day 7 of a streak brings a Clover Crate.' },
         { name: `${ce('gift', '🎁')} \`weekly\` — every 7 days`, value: 'Several thousand clovers, a crate and a potion. Show up once a week to keep the streak alive.' },
         { name: `${ce('crown', '👑')} \`monthly\` — every 30 days`, value: 'The big envelope: a large payout, a Mystery Box, Elixirs and a title for the patient.' },
-        { name: `${ce('bank', '🏦')} The bank`, value: '`deposit` money to keep it safe from pickpockets and earn 1% interest every 6 hours. `balance` shows everything.' },
+        { name: `${ce('bank', '🏦')} Bank & wallet`, value: `\`deposit\` money to keep it safe from pickpockets and earn **1% interest every 6 hours**. \`balance\` shows everything. \`pay @user <amount>\` sends Clovers. \`loan\` borrows at 12% if you can repay.` },
+        { name: `${ce('market', '📈')} Other ways Clovers move`, value: 'Jobs pay wages, companies pay profit, stocks and collectibles rise and fall, auctions sell rare things, and the lottery pays one winner 85% of the pool.' },
       ],
       footer,
     });
@@ -137,15 +139,16 @@ export function onboardingView(page: number, u: UserRow): OnboardView {
   }
 
   if (p === 2) {
+    const tracks = [...new Set(JOBS.map((j) => j.track).filter(Boolean))];
     const e = embed({
-      title: `${ce('work', '💼')} Work & build something`,
+      title: `${ce('work', '💼')} Work & career tracks`,
       desc: `Pick a job with \`${prefix}jobs\` and \`${prefix}apply <job>\`. Run \`${prefix}work\` to clock in. The shift runs on a real timer (20–220 seconds). Run \`${prefix}work\` again when it ends to collect your pay.`,
-      color: C.green,
+      color: C.blue,
       fields: [
-        { name: 'Shift grades & tips', value: 'Luck, Charisma and Stamina decide your grade (S–C). Charisma earns tips, and finishing shifts on time builds a reliability bonus up to +15%.' },
-        { name: `${ce('business', '🏢')} Your own company`, value: `${INDUSTRIES.length} industries, from a food truck to aerospace. \`${prefix}biz create <industry> <name>\`, then collect profit with \`${prefix}biz collect\`. Upgrade, open branches, hire staff and players, run \`${prefix}biz marketing\`, read the books with \`${prefix}biz report\`.` },
-        { name: `${ce('market', '📈')} The market`, value: `${STOCK_SEED.length} stocks, commodities and tokens. Prices tick every 10 minutes. Try \`${prefix}market\` and \`${prefix}invest buy BYTC 1\`.` },
-        { name: 'A good first hour', value: `\`${prefix}daily\` → \`${prefix}jobs\` → \`${prefix}apply paper_round\` → \`${prefix}work\` → wait → \`${prefix}work\`. More jobs unlock as you level.` },
+        { name: `${JOBS.length} jobs across ${new Set(JOBS.map((j) => j.company)).size} workplaces`, value: `Tracks: ${['Service', 'Trades', 'Care', 'Finance', ...tracks].join(' · ')}.\nFrom Paper Round at Clover Post to Ramen Chef, Live2D Rigger, ML Engineer and Surgeon.` },
+        { name: 'Shift grades & tips', value: 'Luck, Charisma and Stamina decide your grade (S–C). S pays ×1.20. Charisma earns tips, and finishing shifts on time builds a reliability bonus up to +15%.' },
+        { name: 'Promotions', value: 'Job XP raises your job level (+22% pay each) and unlocks a better title. Higher jobs ask for player levels and attributes.' },
+        { name: 'A good first hour', value: `\`${prefix}daily\` → \`${prefix}jobs\` → \`${prefix}apply paper_round\` → \`${prefix}work\` → wait → \`${prefix}work\` → \`${prefix}collect\` to see the market of things.` },
       ],
       footer,
     });
@@ -154,34 +157,50 @@ export function onboardingView(page: number, u: UserRow): OnboardView {
 
   if (p === 3) {
     const e = embed({
-      title: `${ce('play', '🎮')} Play, pets & secrets`,
-      desc: 'None of this is required. All of it is more fun than it needs to be.',
-      color: C.green,
+      title: `${ce('business', '🏢')} Business, offices & the market`,
+      desc: `Turn Clovers into systems. A company earns while you sleep, an office makes it worth more, and a collection of real things can rise in value without you touching it.`,
+      color: C.gold,
       fields: [
-        { name: `${ce('play', '🎮')} Games`, value: '`blackjack`, `highlow`, `roulette`, `slots`, `trivia`, `fish` and three branching stories with `quest`.' },
-        { name: `${ce('pet', '🐾')} Companions`, value: `Adopt a ${PET_SPECIES.map((s) => s.name).join(', ')} with \`${prefix}pet adopt <species> <name>\`. Feed and play to level them up; they give passive Luck and bring back finds.` },
-        { name: `${ce('trophy', '🏆')} Lottery & polls`, value: `\`${prefix}lottery buy 1\` enters the 6-hour draw for the growing jackpot. \`${prefix}poll\` and \`${prefix}wyr\` let the server argue properly.` },
-        { name: `${ce('secret', '🤫')} Secret words`, value: `There are ${SECRET_CODES.length} hidden words in the valley. Say one three times anywhere in chat to unlock a prize. \`${prefix}codes\` shows hints and your progress.` },
-        { name: `${ce('trophy', '🏆')} Leaderboards`, value: `\`${prefix}leaderboard\` for the global board; \`${prefix}leaderboard traders server\` for your server only.` },
+        { name: `${ce('business', '🏢')} Your own company`, value: `${INDUSTRIES.length} industries, from a food truck to an AI lab and an aerospace corporation. \`${prefix}biz create <industry> <name>\`, then \`${prefix}biz collect\`. Upgrade, open branches, hire staff and players, run \`${prefix}biz marketing\`, read \`${prefix}biz report\`.` },
+        { name: `${ce('store', '🏠')} Offices & rooms`, value: `Everyone gets a free **${OFFICE_TIERS[0]!.name}**. Upgrade up to **${OFFICE_TIERS[OFFICE_TIERS.length - 1]!.name}** for a company revenue bonus, more furniture slots and extra staff slots. Buy ${FURNITURE.length} furniture pieces and place them with \`${prefix}office place <item>\`. \`${prefix}office\` renders your room with you in it.` },
+        { name: `${ce('market', '📈')} Market & collectibles`, value: `${STOCK_SEED.length} stocks, commodities and tokens tick every 10 minutes (\`${prefix}market\`). Separately, **${COLLECTIBLES.length} collectibles** (vintage digicams, AI chips, plush cats, gold bullion, vinyl, sneakers) have their own live value curves — some rise, some fall, some swing. \`${prefix}collect\` to browse, \`${prefix}collect buy digicam\` to own one.` },
+        { name: 'Auctions, trades & world events', value: `Live auctions sell collectibles and rare lots every few minutes (\`${prefix}bid <amount>\` or the **Quick Bid** button). Trade your things with other players: \`${prefix}trade @user give 5000 want digicam\`. Watch for treasure drops, festivals and flash sales with \`${prefix}events\`.` },
       ],
       footer,
     });
     return { embed: e, components: navRow(3) };
   }
 
+  if (p === 4) {
+    const e = embed({
+      title: `${ce('pet', '🐾')} Your cat, your room, your family`,
+      desc: `Clover World is the softer side of the valley. A small white low-poly cat, a room to fill, people to love.`,
+      color: C.pink,
+      fields: [
+        { name: `${ce('heart', '🐱')} Your Clover Cat`, value: `\`${prefix}look\` renders your cat. Buy outfits, hats, headphones and charms in \`${prefix}shop cosmetics\`, then \`${prefix}equip <item>\`. You can also dress it and design your office in 3D on the website: **${site}/world** — type \`${prefix}link\` for a one-time login code.` },
+        { name: `${ce('business', '🛋️')} Office designer`, value: `Pick wall and floor themes, place furniture, upgrade the building. Changes made on the website show up in Discord right away.` },
+        { name: `${ce('heart', '💍')} Relationships`, value: `\`${prefix}marry @user\` (5,000 🍀 wedding), \`${prefix}adopt @user\` at level 5, \`${prefix}family\` to see your tree, \`${prefix}divorce\` if it ends. \`${prefix}hug\` and \`${prefix}pat\` are free.` },
+        { name: `${ce('pet', '🐾')} Pets & games`, value: `Adopt a ${PET_SPECIES.map((s) => s.name).join(', ')} with \`${prefix}pet adopt\`. Play \`${prefix}blackjack\`, \`${prefix}highlow\`, \`${prefix}roulette\`, \`${prefix}trivia\`, \`${prefix}fish\` and branching \`${prefix}quest\` stories.` },
+        { name: `${ce('secret', '🤫')} Secret words`, value: `There are ${SECRET_CODES.length} hidden words. Say one **three times anywhere in chat** to unlock a prize. \`${prefix}codes\` shows hints and your progress.` },
+      ],
+      footer,
+    });
+    return { embed: e, components: navRow(4) };
+  }
+
   // last page
   const e = embed({
     title: `${ce('leaf')} You're set`,
-    desc: `*${pickLine(NARRATOR.onboarding)}*\n\nEverything else lives in \`${prefix}help\` (all ${JOBS.length} jobs, every command) and the field guide at ${config.publicUrl}.\n\n**A short checklist for day one:**`,
+    desc: `*${pickLine(NARRATOR.onboarding)}*\n\nEverything else lives in \`${prefix}help\` and the field guide at ${site}. The valley remembers what you do — so go and do something small first.\n\n**Day one checklist:**`,
     color: C.gold,
     fields: [
-      { name: 'Start', value: `\`${prefix}start\` — this tour, any time\n\`${prefix}codes\` — secret word hints and progress\n\`${prefix}events\` — live auctions and drops`, inline: true },
-      { name: 'Earn', value: `\`${prefix}daily\` · \`${prefix}weekly\` · \`${prefix}monthly\`\n\`${prefix}work\` — clock in and out\n\`${prefix}biz\` — company`, inline: true },
-      { name: 'First steps in Discord', value: `\`${prefix}daily\`\n\`${prefix}jobs\`\n\`${prefix}apply paper_round\`\n\`${prefix}work\``, inline: true },
+      { name: 'Get paid', value: `\`${prefix}daily\`\n\`${prefix}jobs\`\n\`${prefix}apply paper_round\`\n\`${prefix}work\``, inline: true },
+      { name: 'Get cute', value: `\`${prefix}equip fit_black\`\n\`${prefix}look\`\n\`${prefix}link\`\n\`${prefix}office\``, inline: true },
+      { name: 'Get stuff', value: `\`${prefix}collect\`\n\`${prefix}events\`\n\`${prefix}shop cosmetics\`\n\`${prefix}family\``, inline: true },
     ],
-    footer: 'The tour closes after this card. You can reopen it with start.',
+    footer: 'Reopen this tour any time with start.',
   });
-  return { embed: e, components: navRow(4) };
+  return { embed: e, components: navRow(5) };
 }
 
 /** Send a one-time little prompt to players who have never seen the tour. */
@@ -199,14 +218,11 @@ export async function maybeSendOnboardPrompt(ctx: CommandCtx): Promise<void> {
         .setLabel('Start the 30-second tour')
         .setEmoji(ceBtn('bot'))
         .setStyle(ButtonStyle.Primary),
-      new ButtonBuilder()
-        .setCustomId('onboard:skip')
-        .setLabel('Not now')
-        .setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId('onboard:skip').setLabel('Not now').setStyle(ButtonStyle.Secondary),
     );
     const e = embed({
       title: `${ce('leaf')} New here?`,
-      desc: `Type \`${prefix}start\` (or press the button) to see how the valley works and claim a free starter kit: **${fmt(STARTER_KIT.cash)} 🍀**, a coffee, a Luck potion and a Clover Crate.`,
+      desc: `Type \`${prefix}start\` (or press the button) to learn how Clover works and claim a free starter kit: **${fmt(STARTER_KIT.cash)} 🍀**, a coffee, a Luck potion, a Clover Crate and a Black Tee for your cat.`,
       color: C.green,
       footer: 'This note only appears once.',
     });

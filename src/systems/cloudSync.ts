@@ -85,8 +85,8 @@ const TABLES: TableDef[] = [
     name: 'auctions',
     pk: ['id'],
     mode: 'replace',
-    cols: ['id', 'event_id', 'item_key', 'title', 'description', 'kind', 'value', 'current_bid', 'current_bidder', 'end_at', 'status', 'created_at'],
-    nums: ['id', 'event_id', 'value', 'current_bid', 'end_at', 'created_at'],
+    cols: ['id', 'event_id', 'item_key', 'title', 'description', 'kind', 'value', 'current_bid', 'current_bidder', 'end_at', 'status', 'qty', 'created_at'],
+    nums: ['id', 'event_id', 'value', 'current_bid', 'end_at', 'qty', 'created_at'],
   },
   {
     name: 'market_news',
@@ -150,6 +150,28 @@ const TABLES: TableDef[] = [
     pk: ['key'],
     mode: 'upsert',
     cols: ['key', 'value'],
+  },
+  {
+    name: 'collections',
+    pk: ['user_id', 'item_key'],
+    mode: 'replace',
+    cols: ['user_id', 'item_key', 'qty', 'cost_basis', 'acquired_at'],
+    nums: ['qty', 'acquired_at'],
+    reals: ['cost_basis'],
+  },
+  {
+    name: 'relationships',
+    pk: ['user_id', 'other_id', 'kind'],
+    mode: 'replace',
+    cols: ['user_id', 'other_id', 'kind', 'status', 'since'],
+    nums: ['since'],
+  },
+  {
+    name: 'offices',
+    pk: ['user_id'],
+    mode: 'replace',
+    cols: ['user_id', 'name', 'tier', 'wall', 'floor', 'furniture', 'created_at', 'updated_at'],
+    nums: ['tier', 'created_at', 'updated_at'],
   },
 ];
 

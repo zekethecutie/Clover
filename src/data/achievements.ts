@@ -4,6 +4,10 @@ export interface AchContext {
   netWorth: number;
   companyLevel: number;
   holdings: number;
+  collectibles?: number;
+  collectionValue?: number;
+  married?: boolean;
+  officeTier?: number;
 }
 
 export interface AchievementDef {
@@ -42,4 +46,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'pet_lover', name: 'Pet Parent', desc: 'Play with a companion 25 times.', icon: '🐾', reward: 900, check: (_u, _c, s) => (s.pet_plays ?? 0) >= 25 },
   { id: 'lottery_winner', name: 'Lucky Ticket', desc: 'Win a Clover Lottery draw.', icon: '🎟️', reward: 2000, title: 'Lucky Ticket', check: (_u, _c, s) => (s.lotteries_won ?? 0) >= 1 },
   { id: 'auction_flipper', name: 'Crate Runner', desc: 'Grab 5 treasure drops.', icon: '🎁', reward: 800, check: (_u, _c, s) => (s.drops_claimed ?? 0) >= 5 },
+  { id: 'curator', name: 'Curator', desc: 'Own 3 different collectibles.', icon: '🗃️', reward: 1200, check: (_u, c) => (c.collectibles ?? 0) >= 3 },
+  { id: 'art_dealer', name: 'Art Dealer', desc: 'Hold a collection worth 50,000 clovers.', icon: '🖼️', reward: 3000, title: 'Collector', check: (_u, c) => (c.collectionValue ?? 0) >= 50000 },
+  { id: 'newlyweds', name: 'Newlyweds', desc: 'Get married in Clover Valley.', icon: '💍', reward: 1500, title: 'Partner', check: (_u, c) => !!c.married },
+  { id: 'homeowner', name: 'Homeowner', desc: 'Upgrade your room to a real office.', icon: '🏠', reward: 1500, title: 'Landlord', check: (_u, c) => (c.officeTier ?? 0) >= 1 },
+  { id: 'stylist', name: 'Stylist', desc: 'Wear at least one cosmetic item.', icon: '🎀', reward: 600, check: (_u, _c, s) => (s.cosmetics_equipped ?? 0) >= 1 },
+  { id: 'negotiator', name: 'Deal Maker', desc: 'Complete a player-to-player trade.', icon: '🤝', reward: 900, title: 'Trader', check: (_u, _c, s) => (s.player_trades ?? 0) >= 1 },
 ];

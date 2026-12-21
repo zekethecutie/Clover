@@ -5,6 +5,7 @@ import { chance, rfloat, rnd } from '../lib/rng.js';
 import { HOUR } from '../lib/time.js';
 import { addMoney, addXP, consumeShield, effectiveCharisma, getUser, hasShield, incStat, itemBonuses, logTx, saveUser } from '../lib/state.js';
 import { globalMods } from './modifiers.js';
+import { officeBonus } from './offices.js';
 
 // ---------------- Marketing campaigns ----------------
 
@@ -78,6 +79,7 @@ export interface CompanyStats {
   capped: boolean;
   staffWagePerHour: number;
   marketing: ActiveCampaign | null;
+  officeBonus: number;
 }
 
 export function companyStats(comp: CompanyRow, now = Date.now()): CompanyStats {
@@ -86,6 +88,7 @@ export function companyStats(comp: CompanyRow, now = Date.now()): CompanyStats {
   const owner = getUser(comp.owner_id);
   const ib = itemBonuses(owner);
   const repBonus = 1 + (comp.reputation - 50) * 0.002; // 0.9 .. 1.1
+  const office = officeBonus(comp.owner_id);
   const baseRevenuePerHour =
     ind.revenuePerHour *
     (1 + 0.35 * (comp.level - 1)) *
@@ -94,6 +97,7 @@ export function companyStats(comp: CompanyRow, now = Date.now()): CompanyStats {
     repBonus *
     (1 + ib.biz) *
     (1 + mods.biz) *
+    (1 + office) *
     (1 + Math.max(0, effectiveCharisma(owner) - 10) * 0.004);
   const camp = activeCampaign(comp.id, now);
   const rev = baseRevenuePerHour * (1 + (camp?.boost ?? 0));
@@ -106,7 +110,7 @@ export function companyStats(comp: CompanyRow, now = Date.now()): CompanyStats {
   const pendingHours = Math.min(COLLECT_CAP_HOURS, rawHours);
   const netPerHour = rev - upkeep;
   const pending = Math.max(0, Math.round(netPerHour * pendingHours));
-  return { ind, revenuePerHour: rev, baseRevenuePerHour, upkeepPerHour: upkeep, netPerHour, pending, pendingHours, capped: rawHours >= COLLECT_CAP_HOURS, staffWagePerHour, marketing: camp };
+  return { ind, revenuePerHour: rev, baseRevenuePerHour, upkeepPerHour: upkeep, netPerHour, pending, pendingHours, capped: rawHours >= COLLECT_CAP_HOURS, staffWagePerHour, marketing: camp, officeBonus: office };
 }
 
 export function companyEmployees(companyId: number): EmployeeRow[] {

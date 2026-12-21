@@ -1,4 +1,6 @@
-export type ItemType = 'potion' | 'food' | 'tool' | 'collectible' | 'crate';
+import { FURNITURE, type WearSlot } from './offices.js';
+
+export type ItemType = 'potion' | 'food' | 'tool' | 'collectible' | 'crate' | 'cosmetic';
 
 export interface ItemDef {
   key: string;
@@ -22,6 +24,11 @@ export interface ItemDef {
   /** For crates: loot table of [itemKey|cash, weight, min, max] */
   loot?: { kind: 'item' | 'cash' | 'nothing'; key?: string; weight: number; min?: number; max?: number }[];
   lore?: string;
+  /** Cosmetics: which wardrobe slot this item fills, or 'office' for room furniture. */
+  slot?: WearSlot | 'office';
+  /** Renderer hint for the low-poly avatar (e.g. 'beanie', 'headphones_navy'). */
+  shape?: string;
+  color?: string;
 }
 
 export const ITEMS: Record<string, ItemDef> = {
@@ -342,6 +349,252 @@ export const ITEMS: Record<string, ItemDef> = {
     rarity: 'epic',
     icon: '⛏️',
   },
+
+  // ---------------- Wearable cosmetics (render on your low-poly cat) ----------------
+  hat_beanie: {
+    key: 'hat_beanie',
+    name: 'Black Knit Beanie',
+    desc: 'A ribbed black beanie pulled low over the ears. Warm, quiet, very Toro-core.',
+    price: 1800,
+    sell: 700,
+    type: 'cosmetic',
+    rarity: 'common',
+    icon: '🧢',
+    slot: 'hat',
+    shape: 'beanie',
+    color: '#1c1d22',
+  },
+  hat_bamboo: {
+    key: 'hat_bamboo',
+    name: 'Bamboo Leaf Umbrella Hat',
+    desc: 'A broad green leaf worn like a hat, with a long curved stem. Extremely chill.',
+    price: 2600,
+    sell: 1000,
+    type: 'cosmetic',
+    rarity: 'uncommon',
+    icon: '🎍',
+    slot: 'hat',
+    shape: 'bamboo_hat',
+    color: '#a9c46c',
+  },
+  hat_visor: {
+    key: 'hat_visor',
+    name: 'Y2K Sun Visor',
+    desc: 'A translucent lime visor that clips on in one second and screams 2004.',
+    price: 1500,
+    sell: 600,
+    type: 'cosmetic',
+    rarity: 'common',
+    icon: '🧢',
+    slot: 'hat',
+    shape: 'visor',
+    color: '#bfe36b',
+  },
+  hp_navy: {
+    key: 'hp_navy',
+    name: 'Navy Headphones',
+    desc: 'Chunky navy over-ear headphones. The official uniform of a cat listening to nothing.',
+    price: 2400,
+    sell: 1000,
+    type: 'cosmetic',
+    rarity: 'uncommon',
+    icon: '🎧',
+    slot: 'headphones',
+    shape: 'navy_hp',
+    color: '#232a52',
+  },
+  hp_silver: {
+    key: 'hp_silver',
+    name: 'Silver Star Headphones',
+    desc: 'Grey over-ear headphones with little silver stars floating around the band.',
+    price: 3200,
+    sell: 1400,
+    type: 'cosmetic',
+    rarity: 'rare',
+    icon: '🎧',
+    slot: 'headphones',
+    shape: 'silver_star',
+    color: '#6f737a',
+  },
+  fit_lime: {
+    key: 'fit_lime',
+    name: 'Lime Raincoat',
+    desc: 'A soft green buttoned raincoat with a hood that never quite goes up.',
+    price: 2200,
+    sell: 900,
+    type: 'cosmetic',
+    rarity: 'uncommon',
+    icon: '🧥',
+    slot: 'outfit',
+    shape: 'raincoat',
+    color: '#a9c46c',
+  },
+  fit_hoodie: {
+    key: 'fit_hoodie',
+    name: 'Clover Hoodie',
+    desc: 'A deep green hoodie with a cream clover on the pocket.',
+    price: 2800,
+    sell: 1100,
+    type: 'cosmetic',
+    rarity: 'uncommon',
+    icon: '🧥',
+    slot: 'outfit',
+    shape: 'hoodie',
+    color: '#2f7a50',
+  },
+  fit_black: {
+    key: 'fit_black',
+    name: 'Minimal Black Tee',
+    desc: 'Black shirt, black sleeves, clean silhouette. Pairs with everything.',
+    price: 900,
+    sell: 350,
+    type: 'cosmetic',
+    rarity: 'common',
+    icon: '👕',
+    slot: 'outfit',
+    shape: 'tee',
+    color: '#17181c',
+  },
+  acc_glasses: {
+    key: 'acc_glasses',
+    name: 'Round Glasses',
+    desc: 'Thin round frames that make every number in the market look deep.',
+    price: 1200,
+    sell: 480,
+    type: 'cosmetic',
+    rarity: 'common',
+    icon: '👓',
+    slot: 'accessory',
+    shape: 'glasses',
+    color: '#2b2b30',
+  },
+  acc_shades: {
+    key: 'acc_shades',
+    name: 'Pixel Shades',
+    desc: 'Dark square sunglasses with a tiny white glint.',
+    price: 1400,
+    sell: 560,
+    type: 'cosmetic',
+    rarity: 'uncommon',
+    icon: '🕶️',
+    slot: 'accessory',
+    shape: 'shades',
+    color: '#15161a',
+  },
+  acc_tote: {
+    key: 'acc_tote',
+    name: 'Canvas Tote Bag',
+    desc: 'A cream tote with a tiny green clover print, slung across the body.',
+    price: 1000,
+    sell: 400,
+    type: 'cosmetic',
+    rarity: 'common',
+    icon: '👜',
+    slot: 'accessory',
+    shape: 'tote',
+    color: '#e6d9bd',
+  },
+  back_star: {
+    key: 'back_star',
+    name: 'Silver Star Charm',
+    desc: 'Three shiny silver stars that orbit your cat wherever it goes.',
+    price: 3000,
+    sell: 1300,
+    type: 'cosmetic',
+    rarity: 'rare',
+    icon: '⭐',
+    slot: 'back',
+    shape: 'stars',
+    color: '#c9ccd4',
+  },
+  back_umbrella: {
+    key: 'back_umbrella',
+    name: 'Leaf Umbrella',
+    desc: 'A tall curved stem with a soft green leaf leaflet held over the shoulder.',
+    price: 3600,
+    sell: 1500,
+    type: 'cosmetic',
+    rarity: 'epic',
+    icon: '🍃',
+    slot: 'back',
+    shape: 'leaf_umbrella',
+    color: '#9fbf63',
+  },
+
+  // ---------------- Hair, faces & more fashion (all unisex, mix of styles) ----------------
+  hair_bob: { key: 'hair_bob', name: 'Classic Bob', desc: 'A soft black bob with a neat fringe. Clean, timeless, a little mysterious.', price: 900, sell: 350, type: 'cosmetic', rarity: 'common', icon: '💇', slot: 'hair', shape: 'bob', color: '#2b2528' },
+  hair_twin: { key: 'hair_twin', name: 'Cocoa Twin Tails', desc: 'Two bouncy low tails tied with tiny green ribbons.', price: 1400, sell: 560, type: 'cosmetic', rarity: 'common', icon: '🎀', slot: 'hair', shape: 'twin', color: '#7a563e' },
+  hair_spiky: { key: 'hair_spiky', name: 'Punk Spikes (Lime)', desc: 'Gel, attitude and a splash of acid lime. Very 2003.', price: 1600, sell: 640, type: 'cosmetic', rarity: 'uncommon', icon: '⚡', slot: 'hair', shape: 'spiky', color: '#9fd64a' },
+  hair_long: { key: 'hair_long', name: 'Long Soft Hair', desc: 'Ash-brown hair that falls past the shoulders. Quiet and comfy.', price: 1200, sell: 480, type: 'cosmetic', rarity: 'common', icon: '💇', slot: 'hair', shape: 'long', color: '#a08064' },
+  hair_buns: { key: 'hair_buns', name: 'Space Buns', desc: 'Two round buns on top, pink-tinted. Y2K space princess energy.', price: 1400, sell: 560, type: 'cosmetic', rarity: 'uncommon', icon: '🍡', slot: 'hair', shape: 'buns', color: '#e8a6b8' },
+  hair_curtains: { key: 'hair_curtains', name: 'Curtain Bangs', desc: 'Middle-parted bangs that frame the face just right.', price: 1000, sell: 400, type: 'cosmetic', rarity: 'common', icon: '💇', slot: 'hair', shape: 'curtains', color: '#5c4636' },
+  hair_messy: { key: 'hair_messy', name: 'Bedhead', desc: 'Just woke up. Still cute. The official morning hairstyle.', price: 900, sell: 350, type: 'cosmetic', rarity: 'common', icon: '😴', slot: 'hair', shape: 'messy', color: '#e6dfd0' },
+  hair_silver: { key: 'hair_silver', name: 'Silver Wolf Cut', desc: 'Shaggy silver layers with a sharp edge. Very Y2K anime opening.', price: 1900, sell: 760, type: 'cosmetic', rarity: 'rare', icon: '🐺', slot: 'hair', shape: 'long', color: '#c9cdd4' },
+
+  face_smile: { key: 'face_smile', name: 'Warm Smile', desc: 'Happy closed eyes and a soft little grin. Your cat is genuinely glad to see you.', price: 700, sell: 280, type: 'cosmetic', rarity: 'common', icon: '😊', slot: 'face', shape: 'smile' },
+  face_star: { key: 'face_star', name: 'Starry Eyes', desc: 'Eyes full of tiny stars. Works for crushes, markets and shiny objects.', price: 1500, sell: 600, type: 'cosmetic', rarity: 'uncommon', icon: '🤩', slot: 'face', shape: 'star' },
+  face_wink: { key: 'face_wink', name: 'Playful Wink', desc: 'One eye closed, one eye sleepy. A tiny bit of trouble.', price: 1100, sell: 440, type: 'cosmetic', rarity: 'common', icon: '😉', slot: 'face', shape: 'wink' },
+  face_shy: { key: 'face_shy', name: 'Shy Blush', desc: 'Bigger rosy cheeks and tiny eyes. For when someone says something nice.', price: 900, sell: 360, type: 'cosmetic', rarity: 'common', icon: '☺️', slot: 'face', shape: 'shy' },
+  face_smug: { key: 'face_smug', name: 'Smug Grin', desc: 'Half-lidded eyes and a tiny sideways smirk. You know what you did.', price: 1200, sell: 480, type: 'cosmetic', rarity: 'common', icon: '😏', slot: 'face', shape: 'smug' },
+
+  hat_cap: { key: 'hat_cap', name: 'Y2K Trucker Cap', desc: 'A baby-pink cap with a sky-blue brim and a tiny clover patch.', price: 1300, sell: 520, type: 'cosmetic', rarity: 'common', icon: '🧢', slot: 'hat', shape: 'cap', color: '#f2a9c4' },
+  hat_beret: { key: 'hat_beret', name: 'Goth Beret', desc: 'A soft black beret tilted just enough to look like trouble.', price: 1700, sell: 680, type: 'cosmetic', rarity: 'uncommon', icon: '🎩', slot: 'hat', shape: 'beret', color: '#1d1c21' },
+  hat_bucket: { key: 'hat_bucket', name: 'Soft Bucket Hat', desc: 'A warm cream bucket hat for long walks through the city.', price: 1200, sell: 480, type: 'cosmetic', rarity: 'common', icon: '👒', slot: 'hat', shape: 'bucket', color: '#eadfc8' },
+  hat_bunny: { key: 'hat_bunny', name: 'Bunny Ears Headband', desc: 'Fluffy white bunny ears on a soft band. For maximal cuteness.', price: 1500, sell: 600, type: 'cosmetic', rarity: 'uncommon', icon: '🐰', slot: 'hat', shape: 'bunny', color: '#f6f2ea' },
+  hat_star: { key: 'hat_star', name: 'Star Cowboy Hat', desc: 'A tiny silver-blue cowboy hat with a star badge. Yee-haw, softly.', price: 2200, sell: 880, type: 'cosmetic', rarity: 'rare', icon: '🤠', slot: 'hat', shape: 'cowboy', color: '#9fb6d6' },
+  hat_halo: { key: 'hat_halo', name: 'Aero Halo', desc: 'A glossy glowing ring that floats above your head. Very Frutiger afterlife.', price: 2600, sell: 1040, type: 'cosmetic', rarity: 'rare', icon: '😇', slot: 'hat', shape: 'halo', color: '#bfeef2' },
+  hat_crown: { key: 'hat_crown', name: 'Tiny Goth Crown', desc: 'A small dark-silver crown with violet gems. For rulers of the night shift.', price: 3800, sell: 1520, type: 'cosmetic', rarity: 'epic', icon: '👑', slot: 'hat', shape: 'crown', color: '#3b3648' },
+
+  hp_pink: { key: 'hp_pink', name: 'Pink Y2K Headphones', desc: 'Baby-pink over-ear headphones with a glossy finish and a little star.', price: 2200, sell: 880, type: 'cosmetic', rarity: 'uncommon', icon: '🎧', slot: 'headphones', shape: 'pink_hp', color: '#f29bb8' },
+  hp_aero: { key: 'hp_aero', name: 'Aero Gloss Headphones', desc: 'Translucent cyan headphones with a soft glassy shine. Peak Frutiger Aero.', price: 3000, sell: 1200, type: 'cosmetic', rarity: 'rare', icon: '🎧', slot: 'headphones', shape: 'aero_hp', color: '#8fdbe8' },
+  hp_cat: { key: 'hp_cat', name: 'Cat-Ear Headphones', desc: 'Headphones with two cute ears on the band. Yes, they light up.', price: 2800, sell: 1120, type: 'cosmetic', rarity: 'rare', icon: '🎧', slot: 'headphones', shape: 'cat_hp', color: '#3a3f55' },
+
+  fit_dress: { key: 'fit_dress', name: 'Midnight Slip Dress', desc: 'A simple black slip dress with thin straps. Elegant goth evening wear.', price: 1900, sell: 760, type: 'cosmetic', rarity: 'uncommon', icon: '👗', slot: 'outfit', shape: 'dress', color: '#22212a' },
+  fit_plaid: { key: 'fit_plaid', name: 'Punk Plaid Set', desc: 'A red-and-black plaid skirt with a cropped dark top and safety pins.', price: 2200, sell: 880, type: 'cosmetic', rarity: 'uncommon', icon: '👚', slot: 'outfit', shape: 'plaid', color: '#b8434b' },
+  fit_aero: { key: 'fit_aero', name: 'Aero Shell Jacket', desc: 'A glossy sky-blue shell jacket with white piping. Looks like 2006 in the best way.', price: 2600, sell: 1040, type: 'cosmetic', rarity: 'rare', icon: '🧥', slot: 'outfit', shape: 'shell', color: '#7ec8e3' },
+  fit_happi: { key: 'fit_happi', name: 'Festival Happi Coat', desc: 'A short indigo festival coat with a simple clover crest, worn open over a sash. Made with care for summer matsuri.', price: 2400, sell: 960, type: 'cosmetic', rarity: 'uncommon', icon: '🎎', slot: 'outfit', shape: 'happi', color: '#30437a' },
+  fit_hanbok: { key: 'fit_hanbok', name: 'Hanbok-Inspired Day Dress', desc: 'A soft pastel jeogori top and full skirt in a respectful, everyday cut. Light, bright and lovely.', price: 2600, sell: 1040, type: 'cosmetic', rarity: 'rare', icon: '🌸', slot: 'outfit', shape: 'hanbok', color: '#f2c6d4' },
+  fit_zip: { key: 'fit_zip', name: 'Y2K Zip Hoodie', desc: 'A lilac zip-up hoodie with a small rainbow stripe on the sleeve.', price: 2000, sell: 800, type: 'cosmetic', rarity: 'common', icon: '🧥', slot: 'outfit', shape: 'hoodie', color: '#b9a2de' },
+  fit_sailor: { key: 'fit_sailor', name: 'Sailor Collar Top', desc: 'A navy collar with cream stripes over a soft white top. Preppy and neat.', price: 1800, sell: 720, type: 'cosmetic', rarity: 'common', icon: '👚', slot: 'outfit', shape: 'sailor', color: '#f2efe8' },
+  fit_sweater: { key: 'fit_sweater', name: 'Cozy Knit Sweater', desc: 'An oversized oatmeal sweater with a tiny embroidered clover.', price: 1600, sell: 640, type: 'cosmetic', rarity: 'common', icon: '🧶', slot: 'outfit', shape: 'sweater', color: '#d9c4a3' },
+  fit_blazer: { key: 'fit_blazer', name: 'Little Black Blazer', desc: 'A sharp cropped blazer with a ribbon tie. Ready for the city.', price: 2800, sell: 1120, type: 'cosmetic', rarity: 'rare', icon: '🧥', slot: 'outfit', shape: 'blazer', color: '#26252c' },
+  fit_overalls: { key: 'fit_overalls', name: 'Denim Overalls', desc: 'Relaxed denim overalls over a white tee. Practical and cute.', price: 1700, sell: 680, type: 'cosmetic', rarity: 'common', icon: '👖', slot: 'outfit', shape: 'overalls', color: '#6f93c4' },
+  fit_jersey: { key: 'fit_jersey', name: 'Clover Sport Jersey', desc: 'A breathable white and green jersey with the number 7.', price: 1500, sell: 600, type: 'cosmetic', rarity: 'common', icon: '👕', slot: 'outfit', shape: 'jersey', color: '#3aa268' },
+
+  shoe_sneakers: { key: 'shoe_sneakers', name: 'Chunky White Sneakers', desc: 'Soft, thick soles and clean white uppers. Goes with everything.', price: 1200, sell: 480, type: 'cosmetic', rarity: 'common', icon: '👟', slot: 'shoe', shape: 'sneakers', color: '#f3f1ea' },
+  shoe_boots: { key: 'shoe_boots', name: 'Platform Boots', desc: 'Black platform boots with silver buckles. Stomp softly.', price: 1800, sell: 720, type: 'cosmetic', rarity: 'uncommon', icon: '🥾', slot: 'shoe', shape: 'boots', color: '#1e1d22' },
+  shoe_mary: { key: 'shoe_mary', name: 'Mary Janes', desc: 'Sweet little strap shoes with a low heel. For picnics and revenge.', price: 1300, sell: 520, type: 'cosmetic', rarity: 'common', icon: '🥿', slot: 'shoe', shape: 'mary', color: '#5b2f35' },
+  shoe_aero: { key: 'shoe_aero', name: 'Aero Runners', desc: 'Translucent green running shoes with air bubbles in the sole.', price: 2200, sell: 880, type: 'cosmetic', rarity: 'rare', icon: '👟', slot: 'shoe', shape: 'aero', color: '#9fe0c8' },
+  shoe_clog: { key: 'shoe_clog', name: 'Soft Clogs', desc: 'Cream clogs with little clover charms stuck in the holes.', price: 900, sell: 360, type: 'cosmetic', rarity: 'common', icon: '🥿', slot: 'shoe', shape: 'clog', color: '#eadfc8' },
+
+  acc_chain: { key: 'acc_chain', name: 'Silver Star Chain', desc: 'A chunky silver chain with a tiny star pendant. Shiny, loud, iconic.', price: 1300, sell: 520, type: 'cosmetic', rarity: 'common', icon: '📿', slot: 'accessory', shape: 'chain', color: '#cfd3da' },
+  acc_choker: { key: 'acc_choker', name: 'Goth Choker', desc: 'A black velvet choker with a small silver ring. Classic and cute.', price: 900, sell: 360, type: 'cosmetic', rarity: 'common', icon: '🖤', slot: 'accessory', shape: 'choker', color: '#1c1b20' },
+  acc_scarf: { key: 'acc_scarf', name: 'Knit Scarf', desc: 'A long soft scarf in butter yellow and cream stripes.', price: 1100, sell: 440, type: 'cosmetic', rarity: 'common', icon: '🧣', slot: 'accessory', shape: 'scarf', color: '#f0d486' },
+  acc_earrings: { key: 'acc_earrings', name: 'Star Earrings', desc: 'Two tiny dangling stars. Subtle sparkle when you turn your head.', price: 1000, sell: 400, type: 'cosmetic', rarity: 'common', icon: '✨', slot: 'accessory', shape: 'earrings', color: '#e8e3d0' },
+
+  back_wings: { key: 'back_wings', name: 'Aero Bubble Wings', desc: 'Two glossy translucent wings made of soft bubbles and light. Very 2007 desktop.', price: 3600, sell: 1440, type: 'cosmetic', rarity: 'epic', icon: '🪽', slot: 'back', shape: 'aero_wings', color: '#c5eef5' },
+  back_bag: { key: 'back_bag', name: 'Y2K Shoulder Bag', desc: 'A tiny metallic lilac bag with a star zipper charm.', price: 1800, sell: 720, type: 'cosmetic', rarity: 'uncommon', icon: '👜', slot: 'back', shape: 'bag', color: '#c7a8e6' },
+  back_skate: { key: 'back_skate', name: 'Mini Skateboard', desc: 'A lime-green fingerboard strapped across your back. Kickflip optional.', price: 2000, sell: 800, type: 'cosmetic', rarity: 'uncommon', icon: '🛹', slot: 'back', shape: 'skate', color: '#9fd64a' },
+  back_guitar: { key: 'back_guitar', name: 'Mini Guitar', desc: 'A soft pink electric guitar slung over the shoulder. Quiet riot.', price: 2600, sell: 1040, type: 'cosmetic', rarity: 'rare', icon: '🎸', slot: 'back', shape: 'guitar', color: '#f0a7bd' },
+
+  // ---------------- Office furniture (place in your room, max = office slots) ----------------
+  ...Object.fromEntries(
+    FURNITURE.map((f): [string, ItemDef] => [
+      f.key,
+      {
+        key: f.key,
+        name: f.name,
+        desc: f.desc,
+        price: f.price,
+        sell: Math.round(f.price * 0.5),
+        type: 'cosmetic',
+        rarity: f.price >= 5000 ? 'epic' : f.price >= 2000 ? 'rare' : 'uncommon',
+        icon: f.icon,
+        slot: 'office',
+        shape: f.spot,
+      },
+    ]),
+  ),
 };
 
 export const SHOP_CATEGORIES: { id: string; label: string; types: ItemType[] }[] = [
@@ -350,6 +603,7 @@ export const SHOP_CATEGORIES: { id: string; label: string; types: ItemType[] }[]
   { id: 'tools', label: '🛠️ Tools (passive)', types: ['tool'] },
   { id: 'collectibles', label: '🏺 Collectibles', types: ['collectible'] },
   { id: 'crates', label: '📦 Crates', types: ['crate'] },
+  { id: 'cosmetics', label: '👕 Outfits & Office', types: ['cosmetic'] },
 ];
 
 export function findItem(query: string): ItemDef | undefined {

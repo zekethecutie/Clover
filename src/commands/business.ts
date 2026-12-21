@@ -10,6 +10,7 @@ import { C, Tip, bar, clv, embed, err, fmt, info, ok, pct, truncate } from '../l
 import { fmtDur, rel } from '../lib/time.js';
 import { MARKETING, activeCampaign, collectCompany, companyEmployees, companyStats, companyValue, employeeOf, findMarketing, liquidate, setCampaign } from '../systems/business.js';
 import { NARRATOR, pickLine } from '../lib/narrator.js';
+import { officeStaffBonus } from '../systems/offices.js';
 
 function requireCompany(ctx: CommandCtx): CompanyRow | null {
   const comp = getCompany(ctx.u.user_id);
@@ -22,7 +23,7 @@ function requireCompany(ctx: CommandCtx): CompanyRow | null {
 
 function staffCapacity(comp: CompanyRow): number {
   const ind = findIndustry(comp.industry)!;
-  return ind.staffCapacity + (comp.branches - 1) * 2;
+  return ind.staffCapacity + (comp.branches - 1) * 2 + officeStaffBonus(comp.owner_id);
 }
 
 function realEmployeeCount(comp: CompanyRow): number {

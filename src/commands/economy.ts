@@ -4,6 +4,10 @@ import { ITEMS, SHOP_CATEGORIES, findItem, type ItemDef } from '../data/items.js
 import { JOBS, findJob } from '../data/jobs.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { findIndustry } from '../data/industries.js';
+import { collectionValueOf } from '../systems/collectValue.js';
+import { getHoldings } from '../systems/collectibles.js';
+import { getSpouse } from '../systems/relations.js';
+import { getOfficeRow } from '../systems/offices.js';
 import {
   addEffect,
   addItem,
@@ -541,7 +545,7 @@ const shop: CommandDef = {
       const fields = items.map((i) => {
         const price = Math.max(1, Math.round(i.price * sale.factor));
         const priceText = sale.factor < 1 ? `~~${fmt(i.price)}~~ **${fmt(price)}** 🍀` : `${fmt(price)} 🍀`;
-        const extra = i.effect ? (i.effect.stat === 'crate' ? '📦 Contains random loot' : i.effect.durationMs ? `${i.effect.label} • ${fmtDur(i.effect.durationMs)}` : i.effect.label) : i.passive ? `Passive: ${Object.entries(i.passive).map(([k, v]) => `+${Math.round(v * 100)}% ${k}`).join(', ')}` : '';
+        const extra = i.effect ? (i.effect.stat === 'crate' ? '📦 Contains random loot' : i.effect.durationMs ? `${i.effect.label} • ${fmtDur(i.effect.durationMs)}` : i.effect.label) : i.passive ? `Passive: ${Object.entries(i.passive).map(([k, v]) => `+${Math.round(v * 100)}% ${k}`).join(', ')}` : i.slot ? (i.slot === 'office' ? '🪑 Office furniture' : `👕 Wearable · ${titleCase(i.slot)} slot`) : '';
         return { name: `${i.icon} ${i.name} — ${priceText}`, value: `${i.desc}${extra ? `\n*${extra}*` : ''}` };
       });
       await ctx.reply({ embeds: [embed({ title: `🛒 Store — ${cat.label}`, desc: `Use \`buy <item> [qty]\` to purchase.${saleTag}`, color: C.gold, fields })] });
@@ -561,6 +565,7 @@ const shop: CommandDef = {
         { name: 'Rarity', value: `${RARITY_LABEL[item.rarity]} • ${titleCase(item.type)}`, inline: true },
         ...(item.effect ? [{ name: 'Effect', value: item.effect.stat === 'crate' ? 'Open for random loot' : `${item.effect.label}${item.effect.durationMs ? ` for ${fmtDur(item.effect.durationMs)}` : ''}`, inline: false }] : []),
         ...(item.passive ? [{ name: 'Passive (while owned)', value: Object.entries(item.passive).map(([k, v]) => `+${v < 1 ? Math.round(v * 100) + '%' : v} ${titleCase(k)}`).join(' • '), inline: false }] : []),
+        ...(item.slot ? [{ name: item.slot === 'office' ? 'Room furniture' : `Wearable · ${titleCase(item.slot)} slot`, value: item.slot === 'office' ? `Place it in your room with \`office place ${item.key}\`.` : `Equip it on your cat with \`equip ${item.key}\`.`, inline: false }] : []),
         { name: 'You own', value: `${owned}`, inline: true },
       ],
       footer: `Buy with: buy ${item.key} 1`,
@@ -609,7 +614,7 @@ const buy: CommandDef = {
     saveUser(ctx.u);
     await ctx.reply({
       embeds: [
-        ok(`Bought ${item.icon} ${item.name} x${count}`, `*${pickLine(NARRATOR.buy)}*\nYou paid **${clv(total)}**${sale.factor < 1 ? ` (${Math.round((1 - sale.factor) * 100)}% flash sale!)` : ''}.\n👛 Wallet: ${clv(ctx.u.wallet)}\n\n${item.usable ? `Use it with \`use ${item.key}\`.` : item.passive ? 'Its passive bonus is active right away.' : 'Added to your inventory.'}`),
+        ok(`Bought ${item.icon} ${item.name} x${count}`, `*${pickLine(NARRATOR.buy)}*\nYou paid **${clv(total)}**${sale.factor < 1 ? ` (${Math.round((1 - sale.factor) * 100)}% flash sale!)` : ''}.\n👛 Wallet: ${clv(ctx.u.wallet)}\n\n${item.usable ? `Use it with \`use ${item.key}\`.` : item.passive ? 'Its passive bonus is active right away.' : item.slot === 'office' ? `Place it in your room with \`office place ${item.key}\`.` : item.slot ? `Wear it with \`equip ${item.key}\`, then run \`look\` to see your cat.` : 'Added to your inventory.'}`),
       ],
     });
   },
@@ -653,7 +658,7 @@ const inventory: CommandDef = {
     const lines = entries.map(([key, n]) => {
       const def = ITEMS[key];
       if (!def) return `• ${key} x${n}`;
-      return `${def.icon} **${def.name}** x${n} — *${RARITY_LABEL[def.rarity]}*${def.usable ? ' • usable' : ''}${def.passive ? ' • passive' : ''}`;
+      return `${def.icon} **${def.name}** x${n} — *${RARITY_LABEL[def.rarity]}*${def.usable ? ' • usable' : ''}${def.passive ? ' • passive' : ''}${def.slot ? (def.slot === 'office' ? ' • furniture' : ` • ${def.slot}`) : ''}`;
     });
     // chunk lines into fields of ~12
     const chunks: string[] = [];
@@ -709,6 +714,8 @@ const use: CommandDef = {
       return;
     }
 
+    if (item.slot && item.slot !== 'office') return ctx.error(`**${item.name}** is a wearable. Put it on with \`equip ${item.key}\`, then run \`look\` to see your cat.`);
+    if (item.slot === 'office') return ctx.error(`**${item.name}** is furniture. Place it in your room with \`office place ${item.key}\`, then run \`office\`.`);
     if (!item.usable) return ctx.error(`**${item.name}** cannot be used directly.${item.passive ? ' Its bonus is passive while you own it.' : ' Sell it or keep it as a collectible.'}`);
     const eff = item.effect!;
 
@@ -857,7 +864,15 @@ function achContext(ctx: CommandCtx) {
   const u = ctx.u;
   const comp = getCompany(u.user_id);
   const holdings = get<UserRow & { c: number }>('SELECT COUNT(*) as c FROM holdings WHERE user_id = ?', u.user_id)?.c ?? 0;
-  return { netWorth: netWorth(u), companyLevel: comp?.level ?? 0, holdings: Number(holdings) };
+  return {
+    netWorth: netWorth(u),
+    companyLevel: comp?.level ?? 0,
+    holdings: Number(holdings),
+    collectibles: getHoldings(u.user_id).length,
+    collectionValue: collectionValueOf(u.user_id),
+    married: !!getSpouse(u.user_id),
+    officeTier: getOfficeRow(u.user_id).tier,
+  };
 }
 
 const achievements: CommandDef = {
