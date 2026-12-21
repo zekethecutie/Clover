@@ -45,6 +45,13 @@ export function kvSet(key: string, value: string): void {
   );
 }
 
+function ensureColumn(table: string, column: string, definition: string): void {
+  const cols = all<{ name: string }>(`PRAGMA table_info(${table})`);
+  if (!cols.some((c) => c.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+}
+
 export function initSchema(): void {
   db.exec(`
   CREATE TABLE IF NOT EXISTS users (
@@ -77,7 +84,8 @@ export function initSchema(): void {
     loan_principal INTEGER NOT NULL DEFAULT 0,
     loan_due INTEGER NOT NULL DEFAULT 0,
     last_interest INTEGER NOT NULL DEFAULT 0,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    last_guild_id TEXT
   );
 
   CREATE TABLE IF NOT EXISTS guilds (
@@ -191,9 +199,63 @@ export function initSchema(): void {
   );
   CREATE INDEX IF NOT EXISTS idx_transactions_user ON transactions (user_id, created_at DESC);
 
+  CREATE TABLE IF NOT EXISTS guild_members (
+    guild_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    last_seen INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (guild_id, user_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_guild_members_guild ON guild_members (guild_id);
+
+  CREATE TABLE IF NOT EXISTS secret_codes (
+    user_id TEXT NOT NULL,
+    code TEXT NOT NULL,
+    count INTEGER NOT NULL DEFAULT 0,
+    claimed_at INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, code)
+  );
+
+  CREATE TABLE IF NOT EXISTS pets (
+    user_id TEXT PRIMARY KEY,
+    species TEXT NOT NULL,
+    name TEXT NOT NULL,
+    level INTEGER NOT NULL DEFAULT 1,
+    xp INTEGER NOT NULL DEFAULT 0,
+    hunger INTEGER NOT NULL DEFAULT 70,
+    last_fed INTEGER NOT NULL DEFAULT 0,
+    last_play INTEGER NOT NULL DEFAULT 0,
+    adopted_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS lottery_tickets (
+    user_id TEXT PRIMARY KEY,
+    tickets INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS polls (
+    message_id TEXT PRIMARY KEY,
+    channel_id TEXT,
+    question TEXT NOT NULL,
+    options TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    closed INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS poll_votes (
+    message_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    option_idx INTEGER NOT NULL,
+    PRIMARY KEY (message_id, user_id)
+  );
+
   CREATE TABLE IF NOT EXISTS kv (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
   );
   `);
+
+  // migrations for databases created by older versions
+  ensureColumn('users', 'last_guild_id', 'TEXT');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_users_last_guild ON users (last_guild_id)');
 }

@@ -10,6 +10,7 @@ import { C, clv, embed, fmt } from '../lib/theme.js';
 import { makeBanner, type BannerTheme } from '../lib/banner.js';
 import { tickMarket } from './market.js';
 import { activeEvents } from './modifiers.js';
+import { NARRATOR, pickLine } from '../lib/narrator.js';
 
 let client: Client | null = null;
 export function setEventsClient(c: Client): void {
@@ -119,7 +120,7 @@ export async function spawnAuction(now = Date.now()): Promise<AuctionRow | null>
   const banner = makeBanner('LIVE AUCTION', `${a.title} — starting at ${fmt(a.start)} 🍀`, a.theme, 'BID NOW');
   const e = embed({
     title: `🔨 LIVE AUCTION: ${a.title}`,
-    desc: `${a.desc}\n\n**Starting bid:** ${clv(a.start)}\n**Ends:** <t:${Math.floor(endAt / 1000)}:R>\n\nUse \`bid <amount>\` or press **Quick Bid** to bid the next step. The previous bidder is refunded when outbid.`,
+    desc: `*${pickLine(NARRATOR.auction)}*\n\n${a.desc}\n\n**Starting bid:** ${clv(a.start)}\n**Ends:** <t:${Math.floor(endAt / 1000)}:R>\n\nUse \`bid <amount>\` or press **Quick Bid** to bid the next step. The previous bidder is refunded when outbid.`,
     color: C.gold,
     banner,
   });
@@ -199,7 +200,7 @@ export async function settleAuction(a: AuctionRow, now = Date.now()): Promise<vo
   await announceEvent(
     'Auction won!',
     `${a.title} sold for ${fmt(a.current_bid)} 🍀`,
-    `<@${winner.user_id}> won **${a.title}** for **${clv(a.current_bid)}** and received ${reward}.`,
+    `*${pickLine(NARRATOR.auctionWon)}*\n\n<@${winner.user_id}> won **${a.title}** for **${clv(a.current_bid)}** and received ${reward}.`,
     'gold',
     C.gold,
     'SOLD',
@@ -287,7 +288,7 @@ export async function spawnDrop(now = Date.now()): Promise<void> {
     endAt,
     now,
   );
-  await announceEvent('TREASURE DROP!', 'First to grab wins the crate', `${desc}\n\nEnds <t:${Math.floor(endAt / 1000)}:R>. Use \`${config.defaultPrefix}grab\` or the **Grab** button.`, 'teal', C.teal, 'GRAB IT',
+  await announceEvent('TREASURE DROP!', 'First to grab wins the crate', `*${pickLine(NARRATOR.drop)}*\n\n${desc}\n\nEnds <t:${Math.floor(endAt / 1000)}:R>. Use \`${config.defaultPrefix}grab\` or the **Grab** button.`, 'teal', C.teal, 'GRAB IT',
     [
       new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
         new ButtonBuilder().setCustomId('drop:grab').setLabel('Grab!').setEmoji('🎁').setStyle(ButtonStyle.Success),
@@ -310,14 +311,14 @@ export function claimDrop(u: UserRow, now = Date.now()): { ok: boolean; text: st
     incStat(u, 'drops_claimed');
     addXP(u, 30);
     saveUser(u);
-    return { ok: true, text: `You grabbed the crate and found **${clv(reward.amount)}**! 🎉` };
+    return { ok: true, text: `*${pickLine(NARRATOR.grabWon)}*\nYou grabbed the crate and found **${clv(reward.amount)}**! 🎉` };
   }
   const key = reward.key ?? 'clover_crate';
   addItem(u, key, reward.amount);
   incStat(u, 'drops_claimed');
   addXP(u, 30);
   saveUser(u);
-  return { ok: true, text: `You grabbed the crate and found ${ITEMS[key]?.icon ?? '🎁'} **${ITEMS[key]?.name ?? key}**! 🎉` };
+  return { ok: true, text: `*${pickLine(NARRATOR.grabWon)}*\nYou grabbed the crate and found ${ITEMS[key]?.icon ?? '🎁'} **${ITEMS[key]?.name ?? key}**! 🎉` };
 }
 
 // ---------------- Other world events ----------------

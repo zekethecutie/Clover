@@ -8,3 +8,6 @@ import './games.js';
 import './fun.js';
 import './utility.js';
 import './moderation.js';
+import './community.js';
+import './pets.js';
+import './lottery.js';

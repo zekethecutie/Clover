@@ -38,7 +38,8 @@ import { C, RARITY_COLOR, RARITY_LABEL, Tip, bar, clv, embed, err, fmt, info, ok
 import { DAY, HOUR, MINUTE, fmtDur, rel } from '../lib/time.js';
 import { chance, pick, rfloat, rnd, weighted } from '../lib/rng.js';
 import { storeSale } from '../systems/modifiers.js';
-import { leaderboardRows } from '../systems/leaderboard.js';
+import { LB_CATEGORIES, MEDALS, leaderboardData } from '../systems/leaderboard.js';
+import { NARRATOR, pickLine } from '../lib/narrator.js';
 import { getStock, holdingRow } from '../systems/market.js';
 import { employeeOf } from '../systems/business.js';
 import { itemBonuses as bonuses } from '../lib/state.js';
@@ -114,7 +115,7 @@ const daily: CommandDef = {
     const banner = makeBanner('DAILY REWARD', `Day ${streak} streak — keep it alive!`, 'green', `+${fmt(total)}`);
     const e = embed({
       title: '🎁 Daily Reward',
-      desc: `You open your daily package and find **${clv(total)}**.${crateText}\n\n**Streak:** 🔥 ${streak} day${streak > 1 ? 's' : ''} (next reward in 20h)\n**Energy:** fully restored ⚡ ${maxEnergy(u)}/${maxEnergy(u)}`,
+      desc: `*${pickLine(NARRATOR.daily)}*${streak > 1 ? `\n*${pickLine(NARRATOR.dailyStreak)}*` : ''}\n\nYou open your daily package and find **${clv(total)}**.${crateText}\n\n**Streak:** 🔥 ${streak} day${streak > 1 ? 's' : ''} (next reward in 20h)\n**Energy:** fully restored ⚡ ${maxEnergy(u)}/${maxEnergy(u)}`,
       color: C.green,
       fields: [
         { name: 'Base', value: clv(base), inline: true },
@@ -258,7 +259,7 @@ const deposit: CommandDef = {
     u.bank += amount;
     logTx(u.user_id, 'deposit', -amount, 'Deposit to bank');
     saveUser(u);
-    await ctx.reply({ embeds: [ok('Deposited', `You moved **${clv(amount)}** into the bank.\n🏦 Bank: ${clv(u.bank)} / ${fmt(bankCap(u))}`)] });
+    await ctx.reply({ embeds: [ok('Deposited', `*${pickLine(NARRATOR.deposit)}*\nYou moved **${clv(amount)}** into the bank.\n🏦 Bank: ${clv(u.bank)} / ${fmt(bankCap(u))}`)] });
   },
 };
 
@@ -280,7 +281,7 @@ const withdraw: CommandDef = {
     u.wallet += amount;
     logTx(u.user_id, 'withdraw', amount, 'Withdraw from bank');
     saveUser(u);
-    await ctx.reply({ embeds: [ok('Withdrawn', `You took **${clv(amount)}** out of the bank.\n👛 Wallet: ${clv(u.wallet)}`)] });
+    await ctx.reply({ embeds: [ok('Withdrawn', `*${pickLine(NARRATOR.withdraw)}*\nYou took **${clv(amount)}** out of the bank.\n👛 Wallet: ${clv(u.wallet)}`)] });
   },
 };
 
@@ -478,7 +479,7 @@ const buy: CommandDef = {
     saveUser(ctx.u);
     await ctx.reply({
       embeds: [
-        ok(`Bought ${item.icon} ${item.name} x${count}`, `You paid **${clv(total)}**${sale.factor < 1 ? ` (${Math.round((1 - sale.factor) * 100)}% flash sale!)` : ''}.\n👛 Wallet: ${clv(ctx.u.wallet)}\n\n${item.usable ? `Use it with \`use ${item.key}\`.` : item.passive ? 'Its passive bonus is active right away.' : 'Added to your inventory.'}`),
+        ok(`Bought ${item.icon} ${item.name} x${count}`, `*${pickLine(NARRATOR.buy)}*\nYou paid **${clv(total)}**${sale.factor < 1 ? ` (${Math.round((1 - sale.factor) * 100)}% flash sale!)` : ''}.\n👛 Wallet: ${clv(ctx.u.wallet)}\n\n${item.usable ? `Use it with \`use ${item.key}\`.` : item.passive ? 'Its passive bonus is active right away.' : 'Added to your inventory.'}`),
       ],
     });
   },
@@ -648,25 +649,78 @@ const leaderboard: CommandDef = {
   name: 'leaderboard',
   aliases: ['lb', 'top', 'richest'],
   category: 'Economy',
-  description: 'Show the richest players in Clover.',
-  slash: {},
+  description: 'Local and global leaderboards across eight categories.',
+  usage: 'leaderboard [category] [global|server]',
+  examples: ['leaderboard', 'leaderboard traders server', 'leaderboard anglers', 'leaderboard pets server'],
+  slash: {
+    options: [
+      opt.choices('category', 'What to rank (default: networth)', ['networth', 'level', 'workers', 'gamblers', 'traders', 'anglers', 'explorers', 'pets']),
+      opt.choices('scope', 'Global (all servers) or this server only', ['global', 'server']),
+      opt.int('limit', 'How many players to show (5–25)', false, { min_value: 5, max_value: 25 }),
+    ],
+  },
   async execute(ctx) {
-    const rows = await leaderboardRows(10, async (id) => (await ctx.client.users.fetch(id).catch(() => null))?.username ?? null);
-    if (!rows.length) return ctx.reply({ embeds: [info('🏆 Leaderboard', 'No players yet. Be the first!')] });
-    const medals = ['🥇', '🥈', '🥉'];
-    const lines = rows.map((r, i) => `${medals[i] ?? `**${i + 1}.**`} <@${r.userId}> — **${clv(r.netWorth)}** • Lv ${r.level}${r.company ? ` • 🏢 ${r.company}` : ''}`);
-    const myRank = rows.findIndex((r) => r.userId === ctx.invoker.id);
-    const banner = makeBanner('LEADERBOARD', 'The richest players in Clover Valley', 'gold', rows[0] ? `#1 ${rows[0].name}` : undefined);
+    const rawCat = (ctx.args[0] ?? 'networth').toLowerCase();
+    let scopeArg = (ctx.args[1] ?? '').toLowerCase();
+    let limitArg = ctx.args[2];
+    // allow `leaderboard server` or `leaderboard traders 15`
+    if (['global', 'server', 'local'].includes(rawCat)) {
+      scopeArg = rawCat;
+    } else if (limitArg === undefined && scopeArg && /^\d+$/.test(scopeArg)) {
+      limitArg = scopeArg;
+      scopeArg = '';
+    }
+    const cat = LB_CATEGORIES.find((c) => c.id === rawCat || c.label.toLowerCase() === rawCat) ?? LB_CATEGORIES[0]!;
+    const scope = scopeArg === 'server' || scopeArg === 'local' ? 'server' : 'global';
+    if (scope === 'server' && !ctx.guild) {
+      return ctx.error('Server leaderboards only work inside a server. Use `leaderboard <category>` for the global board.');
+    }
+    const limit = Math.max(5, Math.min(25, Number(limitArg ?? 10) || 10));
+    const res = await leaderboardData({
+      category: cat.id,
+      scope,
+      guildId: ctx.guild?.id ?? null,
+      limit,
+      userId: ctx.invoker.id,
+      resolveName: async (id) => (await ctx.client.users.fetch(id).catch(() => null))?.username ?? null,
+    });
+    if (!res.rows.length) {
+      const empty = scope === 'server'
+        ? 'Nobody in this server is on this board yet. Play a few commands here and the valley will remember you.'
+        : 'No players yet. Be the first name in the ledger.';
+      return ctx.reply({ embeds: [info(`${cat.icon} ${cat.label}`, empty)] });
+    }
+    const lines = res.rows.map((r, i) => `${MEDALS[i] ?? `**${i + 1}.**`} <@${r.userId}> — **${r.valueLabel}**\n   *${r.sub}*`);
+    const banner = makeBanner(scope === 'server' ? 'SERVER LEADERBOARD' : 'GLOBAL LEADERBOARD', `${cat.label} • ${scope === 'server' ? (ctx.guild?.name ?? 'This server') : 'All of Clover Valley'}`, 'gold', res.rows[0] ? `#1 ${res.rows[0].name}`.slice(0, 26) : undefined);
+    const yourStanding = res.yourRank
+      ? `**Your rank:** #${res.yourRank} of ${fmt(res.totalPlayers)} — ${res.yourValueLabel ?? ''}`
+      : scope === 'server'
+        ? 'You are not on this server board yet. Play a round here to join it.'
+        : 'You are not on this board yet. Time to change that.';
     const e = embed({
-      title: '🏆 Richest Players',
-      desc: lines.join('\n') + (myRank >= 0 ? `\n\n**Your rank:** #${myRank + 1}` : ''),
+      title: `${cat.icon} ${cat.label} — ${scope === 'server' ? `Local: ${ctx.guild?.name ?? 'this server'}` : 'Global'}`,
+      desc: `${pickLeaderLine()}\n\n${lines.join('\n')}`,
       color: C.gold,
-      footer: 'Net worth = wallet + bank + shares + company + items',
+      fields: [
+        { name: '📍 Your standing', value: yourStanding, inline: false },
+        { name: '🧭 Other boards', value: LB_CATEGORIES.filter((c) => c.id !== cat.id).map((c) => `\`${c.id}\``).join(' · ') + '\nTry `leaderboard <category> server` for the local board, or `leaderboard <category> global` for everyone.', inline: false },
+      ],
+      footer: `${cat.desc} • Players ranked: ${fmt(res.totalPlayers)}`,
       banner,
     });
     await ctx.reply({ embeds: [e], files: [banner] });
   },
 };
+
+function pickLeaderLine(): string {
+  const lines = [
+    'The board is wiped clean every time somebody new earns a spot. That is the whole fun of it.',
+    'Numbers on a board are just stories with better bookkeeping.',
+    'Local boards are settled in the server. Global boards are settled by everyone, everywhere, at once.',
+    'The valley keeps score. The valley is polite about it, mostly.',
+  ];
+  return `*${pick(lines)}*`;
+}
 
 // ---------------------------------------------------------------- achievements & titles
 function achContext(ctx: CommandCtx) {

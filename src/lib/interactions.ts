@@ -41,6 +41,26 @@ export async function handleComponent(i: ComponentInteraction): Promise<void> {
       await buttonGrab(i as any);
       return;
     }
+    if (root === 'poll' && i.isButton()) {
+      const messageId = parts[1] ?? '';
+      const idx = Number(parts[2]);
+      const polls = await import('../systems/polls.js');
+      const res = polls.voteOnPoll(messageId, i.user.id, idx);
+      if (!res.ok || !res.question || !res.options) {
+        await i.reply({ content: res.error ?? 'Could not record that vote.', flags: MessageFlags.Ephemeral });
+        return;
+      }
+      const e = polls.buildPollEmbed(res.question, res.options, messageId);
+      await i.update({ embeds: [e], components: polls.pollButtons(messageId, res.options) });
+      const choice = res.options[idx] ?? 'that option';
+      const note = res.removed
+        ? `Your vote for **${choice}** was removed. The valley pretends not to judge.`
+        : res.changed
+          ? `Vote changed to **${choice}**. Second thoughts are allowed here.`
+          : `Voted for **${choice}**. The valley is listening.`;
+      await i.followUp({ content: note, flags: MessageFlags.Ephemeral }).catch(() => null);
+      return;
+    }
     const s = sessions.get(i.message?.id ?? '');
     if (!s || s.expiresAt < Date.now()) {
       await i.reply({ content: 'This interaction has expired. Start a new one.', flags: MessageFlags.Ephemeral });

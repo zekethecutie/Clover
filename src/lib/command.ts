@@ -12,7 +12,7 @@ import {
   type TextBasedChannel,
   type User as DiscordUser,
 } from 'discord.js';
-import { getGuild, getUser } from './state.js';
+import { getGuild, getUser, saveUser, touchGuildMember } from './state.js';
 import { applyPassive } from './state.js';
 import type { GuildRow, UserRow } from '../types.js';
 import { err } from './theme.js';
@@ -47,6 +47,14 @@ export class CommandCtx {
   ) {
     this.u = getUser(invoker.id);
     applyPassive(this.u);
+    if (guild) {
+      // remember which servers each player is active in (for server leaderboards)
+      touchGuildMember(guild.id, invoker.id);
+      if (this.u.last_guild_id !== guild.id) {
+        this.u.last_guild_id = guild.id;
+        saveUser(this.u);
+      }
+    }
     this.guildRow = guild ? getGuild(guild.id) : null;
   }
 

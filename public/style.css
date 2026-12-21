@@ -156,6 +156,12 @@ p { margin: 0 0 12px; }
 .lb-rank { width: 34px; font-family: var(--font-semi); }
 .lb-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lb-val { font-family: var(--font-semi); color: var(--gold); white-space: nowrap; }
+.lb-sub { display: block; overflow: hidden; text-overflow: ellipsis; }
+.lb-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.lb-scope { display: flex; gap: 6px; margin-bottom: 6px; }
+.lb-tab { font-size: 0.78rem; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); background: rgba(255, 255, 255, 0.02); white-space: nowrap; }
+.lb-tab:hover { color: var(--text); border-color: var(--border-strong); }
+.lb-tab.active { color: #06210f; background: var(--green); border-color: var(--green); font-family: var(--font-semi); }
 
 /* commands */
 .cmd-groups { display: flex; flex-direction: column; gap: 18px; }

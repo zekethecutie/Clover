@@ -28,6 +28,7 @@ import { globalMods } from '../systems/modifiers.js';
 import { bumpReputation, collectCompany, companyEmployees, companyStats, companyValue, employeeOf, liquidate, ownedCompany } from '../systems/business.js';
 import { ITEMS } from '../data/items.js';
 import { shiftPay } from './economy.js';
+import { NARRATOR, pickLine } from '../lib/narrator.js';
 
 const JOB_XP_NEED = 100;
 
@@ -112,13 +113,13 @@ const work: CommandDef = {
       const banner = makeBanner('SHIFT COMPLETE', `${job.icon} ${job.name} at ${job.company}`, 'green', `+${fmt(pay)}`);
       const e = embed({
         title: `${job.icon} Shift complete!`,
-        desc: `You clocked out at **${job.company}** and earned **${clv(pay)}**.${dropText}`,
+        desc: `*${pickLine(NARRATOR.workOut)}*\nYou clocked out at **${job.company}** and earned **${clv(pay)}**.${dropText}`,
         color: C.green,
         fields: [
           { name: 'Job XP', value: `+${jobXpGain} (${fmt(u.job_xp)}/${fmt(xpNeed)})`, inline: true },
           { name: 'Level XP', value: `+${fmt(xpRes.gained)}${xpRes.levels ? ` • ⬆️ Level ${u.level}!` : ''}`, inline: true },
           { name: 'Job rank', value: `${jobLevelLabel(u.job_level)} • Lv ${u.job_level}`, inline: true },
-          ...(promoBonus ? [{ name: '⬆️ Promotion!', value: `New job level **${u.job_level}** — bonus ${clv(promoBonus)}` }] : []),
+          ...(promoBonus ? [{ name: '⬆️ Promotion!', value: `*${pickLine(NARRATOR.workPromoted)}*\nNew job level **${u.job_level}** — bonus ${clv(promoBonus)}` }] : []),
           ...(ctx.u.level >= 1 && xpRes.bonus ? [{ name: '🎉 Level up reward', value: clv(xpRes.bonus) }] : []),
           ...(promoted > 0 ? [] : [{ name: 'Next shift', value: `Rest for ${fmtDur(job.cooldownSec * 1000)} before clocking in again.`, inline: false }]),
         ],
@@ -160,7 +161,7 @@ const work: CommandDef = {
     saveUser(u);
     const e = embed({
       title: `${job.icon} Clocked in!`,
-      desc: `You started a shift as **${job.name}** at **${job.company}**.\n\n⏱️ Your shift ends ${rel(u.shift_end)} (${fmtDur(durationMs)}).\nCome back and run \`work\` again to clock out and collect **${fmt(job.payMin)}–${fmt(job.payMax)} 🍀**.\n\n⚡ Energy: ${u.energy}/${maxEnergy(u)} (used ${job.energy})${speedMult > 1 ? `\n⚡ Haste active: shift is ${Math.round((speedMult - 1) * 100)}% faster!` : ''}`,
+      desc: `*${pickLine(NARRATOR.workIn)}*\nYou started a shift as **${job.name}** at **${job.company}**.\n\n⏱️ Your shift ends ${rel(u.shift_end)} (${fmtDur(durationMs)}).\nCome back and run \`work\` again to clock out and collect **${fmt(job.payMin)}–${fmt(job.payMax)} 🍀**.\n\n⚡ Energy: ${u.energy}/${maxEnergy(u)} (used ${job.energy})${speedMult > 1 ? `\n⚡ Haste active: shift is ${Math.round((speedMult - 1) * 100)}% faster!` : ''}`,
       color: C.blue,
       footer: 'Shifts run in real time. You can play games and trade while you work.',
     });

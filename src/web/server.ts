@@ -26,7 +26,8 @@ import { ACHIEVEMENTS } from '../data/achievements.js';
 import { allStocks, changePct, portfolioRows, recentNews, tickMarket } from '../systems/market.js';
 import { activeAuctions, activeDrop, listEvents } from '../systems/events.js';
 import { companyStats, employeeOf } from '../systems/business.js';
-import { leaderboardRows } from '../systems/leaderboard.js';
+import { LB_CATEGORIES, findCategory, leaderboardData, leaderboardRows } from '../systems/leaderboard.js';
+import { cloudStatus } from '../systems/cloudSync.js';
 import { globalMods } from '../systems/modifiers.js';
 import { clv, fmt, pct } from '../lib/theme.js';
 import { fmtDur } from '../lib/time.js';
@@ -151,7 +152,7 @@ async function buildLanding(): Promise<LandingData> {
   };
 }
 
-export async function buildDashboard(user: SessionUser): Promise<DashboardData> {
+export async function buildDashboard(user: SessionUser, lb?: { category?: string | null; scope?: string | null }): Promise<DashboardData> {
   tickMarket(false);
   const u = getUser(user.id);
   applyPassive(u);
@@ -172,7 +173,17 @@ export async function buildDashboard(user: SessionUser): Promise<DashboardData> 
     'SELECT type, amount, note, created_at FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 10',
     user.id,
   );
-  const leaderboard = await leaderboardRows(8, async (id) => (await botClient?.users.fetch(id).catch(() => null))?.username ?? null);
+  const lbCat = findCategory(typeof lb?.category === 'string' ? lb.category : null);
+  const serverAvailable = !!u.last_guild_id;
+  const lbScope: 'global' | 'server' = lb?.scope === 'server' && serverAvailable ? 'server' : 'global';
+  const lbData = await leaderboardData({
+    category: lbCat.id,
+    scope: lbScope,
+    guildId: u.last_guild_id,
+    limit: 10,
+    userId: user.id,
+    resolveName: async (id) => (await botClient?.users.fetch(id).catch(() => null))?.username ?? null,
+  });
   const stocks = allStocks().map((s) => ({ symbol: s.symbol, name: s.name, sector: s.sector, price: s.price, change: changePct(s), kind: s.kind }));
   const auctionList = activeAuctions().map((a) => ({ id: a.id, title: a.title, desc: a.description, bid: a.current_bid, bidder: a.current_bidder, endsAt: a.end_at, kind: a.kind }));
   const events = listEvents().map((e) => ({ type: e.type, title: e.title, desc: e.description, endsAt: e.ends_at }));
@@ -227,7 +238,15 @@ export async function buildDashboard(user: SessionUser): Promise<DashboardData> 
     holdings,
     holdingsValue,
     transactions: txRows,
-    leaderboard,
+    leaderboard: lbData.rows,
+    leaderboardMeta: {
+      categoryId: lbCat.id,
+      scope: lbScope,
+      yourRank: lbData.yourRank,
+      totalPlayers: lbData.totalPlayers,
+      serverAvailable,
+      categories: LB_CATEGORIES.map((c) => ({ id: c.id, label: c.label, icon: c.icon })),
+    },
     market: {
       stocks,
       news,
@@ -346,7 +365,10 @@ app.get('/dashboard', async (req, res) => {
     return;
   }
   try {
-    const data = await buildDashboard(session);
+    const data = await buildDashboard(session, {
+      category: typeof req.query.lb === 'string' ? req.query.lb : undefined,
+      scope: typeof req.query.scope === 'string' ? req.query.scope : undefined,
+    });
     res.type('html').send(dashboardPage(data));
   } catch (e) {
     console.error('[web /dashboard]', e);
@@ -357,7 +379,7 @@ app.get('/dashboard', async (req, res) => {
 // ---------------- API ----------------
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, bot: botOnline(), uptime: Math.round(process.uptime()), version: config.version });
+  res.json({ ok: true, bot: botOnline(), uptime: Math.round(process.uptime()), version: config.version, cloud: cloudStatus() });
 });
 
 app.get('/api/public/stats', async (_req, res) => {
@@ -377,8 +399,19 @@ app.get('/api/public/market', (_req, res) => {
   res.json({ stocks: allStocks().map((s) => ({ symbol: s.symbol, name: s.name, sector: s.sector, kind: s.kind, price: s.price, change: changePct(s) })), news: recentNews(8) });
 });
 
-app.get('/api/public/leaderboard', async (_req, res) => {
-  res.json({ leaderboard: await leaderboardRows(10, async (id) => (await botClient?.users.fetch(id).catch(() => null))?.username ?? null) });
+app.get('/api/public/leaderboard', async (req, res) => {
+  const category = findCategory(typeof req.query.category === 'string' ? req.query.category : null);
+  const guildId = typeof req.query.guild === 'string' ? req.query.guild : null;
+  const scope = req.query.scope === 'server' && guildId ? 'server' : 'global';
+  const limit = Math.max(1, Math.min(25, Number(req.query.limit ?? 10) || 10));
+  const data = await leaderboardData({
+    category: category.id,
+    scope,
+    guildId,
+    limit,
+    resolveName: async (id) => (await botClient?.users.fetch(id).catch(() => null))?.username ?? null,
+  });
+  res.json({ category: category.id, categoryLabel: category.label, scope, leaderboard: data.rows, totalPlayers: data.totalPlayers, categories: LB_CATEGORIES.map((c) => ({ id: c.id, label: c.label, icon: c.icon })) });
 });
 
 app.get('/api/public/events', (_req, res) => {
@@ -391,7 +424,7 @@ app.get('/api/me', async (req, res) => {
     res.status(401).json({ error: 'Not logged in' });
     return;
   }
-  res.json(await buildDashboard(session));
+  res.json(await buildDashboard(session, { category: typeof req.query.lb === 'string' ? req.query.lb : undefined, scope: typeof req.query.scope === 'string' ? req.query.scope : undefined }));
 });
 
 export function startWebServer(): void {

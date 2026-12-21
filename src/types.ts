@@ -38,6 +38,7 @@ export interface UserRow {
   loan_due: number;
   last_interest: number;
   created_at: number;
+  last_guild_id: string | null;
 }
 
 export interface GuildRow {
@@ -112,4 +113,16 @@ export interface EmployeeRow {
   role: string;
   wage: number;
   hired_at: number;
+}
+
+export interface PetRow {
+  user_id: string;
+  species: string;
+  name: string;
+  level: number;
+  xp: number;
+  hunger: number;
+  last_fed: number;
+  last_play: number;
+  adopted_at: number;
 }

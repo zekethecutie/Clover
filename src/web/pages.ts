@@ -1,4 +1,5 @@
 import { fmtDur } from '../lib/time.js';
+import type { LeaderRow } from '../systems/leaderboard.js';
 
 export interface LandingData {
   playerCount: number;
@@ -10,7 +11,7 @@ export interface LandingData {
   movers: { symbol: string; name: string; sector: string; price: number; change: number; kind: string }[];
   stocks: { symbol: string; name: string; sector: string; price: number; change: number; kind: string }[];
   news: { headline: string; sector: string; impact: number; created_at: number }[];
-  leaderboard: { userId: string; name: string; netWorth: number; level: number; company: string | null }[];
+  leaderboard: LeaderRow[];
   inviteUrl: string;
   clientId: string;
   publicUrl: string;
@@ -64,7 +65,15 @@ export interface DashboardData {
   holdings: { symbol: string; name: string; shares: number; avg: number; price: number; value: number; pnl: number; pnlPct: number }[];
   holdingsValue: number;
   transactions: { type: string; amount: number; note: string; created_at: number }[];
-  leaderboard: { userId: string; name: string; netWorth: number; level: number; company: string | null }[];
+  leaderboard: LeaderRow[];
+  leaderboardMeta: {
+    categoryId: string;
+    scope: string;
+    yourRank: number | null;
+    totalPlayers: number;
+    serverAvailable: boolean;
+    categories: { id: string; label: string; icon: string }[];
+  };
   market: {
     stocks: { symbol: string; name: string; sector: string; price: number; change: number; kind: string }[];
     news: { headline: string; sector: string; impact: number; created_at: number }[];
@@ -208,7 +217,7 @@ export function landingPage(d: LandingData, user: { id: string; username: string
     { icon: '🌍', title: 'Live world events', text: 'Gold mine auctions, treasure drops you can grab, flash sales, festivals, market panics and pickpockets happen in real time. Bid against other players and mystery bidders.' },
     { icon: '🎮', title: 'Games with real content', text: 'Interactive blackjack, High-Low cash-out streaks, roulette, slots, trivia with 40 questions, fishing with rare loot and three branching Clover Quest stories with multiple endings.' },
     { icon: '🏦', title: 'Finance you can feel', text: 'Bank interest, 12% loans, credit scores, 2% transfer fees, 1% trading fees, salaries and payroll. Every mechanic teaches a real money lesson in the footer.' },
-    { icon: '🛡️', title: 'Smart moderation', text: 'Kick, ban, timeouts, warnings with records, purge, slowmode, lock, roles, welcome banners and AutoMod for invites, links, spam, caps and mention storms — all with an audit log channel.' },
+    { icon: '🤫', title: 'Secret words in chat', text: 'The valley listens. Say any of seven secret words three times anywhere in chat and it unlocks a one-time prize: cash, potions, crates and titles. One very big word opens a vault with 5,000,000 clovers, a Golden Clover and permanent Luck. Hints live in c?codes.' }, { icon: '🏆', title: 'Local & global leaderboards', text: 'Eight boards — richest, highest level, hardest workers, luckiest gamblers, top traders, master anglers, explorers and best companions — each with a global board and a local server board. The dashboard shows them with clickable tabs.' }, { icon: '🐾', title: 'Companions, lottery & polls', text: 'Adopt a cat, dog, fox or pocket dragon that grows, gives passive Luck and finds treasures. Buy lottery tickets for the 6-hour draw that one ticket holder wins. Settle any argument with button polls and Would You Rather.' }, { icon: '🛡️', title: 'Smart moderation', text: 'Kick, ban, timeouts, warnings with records, purge, slowmode, lock, roles, welcome banners and AutoMod for invites, links, spam, caps and mention storms — all with an audit log channel.' },
   ];
 
   const featureCards = features
@@ -220,6 +229,7 @@ export function landingPage(d: LandingData, user: { id: string; username: string
     { label: 'Business', cmds: ['biz create', 'biz collect', 'biz upgrade', 'biz branch', 'biz hire', 'biz hireuser', 'biz staff', 'biz industries'] },
     { label: 'Market', cmds: ['market', 'stock BYTC', 'invest buy', 'invest sell', 'portfolio', 'news'] },
     { label: 'Games & Events', cmds: ['slots', 'blackjack', 'highlow', 'roulette', 'trivia', 'fish', 'quest', 'events', 'auction', 'bid', 'grab'] },
+    { label: 'Fun & Community', cmds: ['pet', 'pet adopt', 'pet feed', 'pet play', 'lottery', 'lottery buy', 'poll', 'wyr', 'fortune', 'codes', 'about', 'uptime'] },
     { label: 'Moderation', cmds: ['kick', 'ban', 'timeout', 'warn', 'warnings', 'purge', 'slowmode', 'lock', 'automod', 'welcome', 'setlogs', 'setevents'] },
   ];
   const cmdHtml = commandGroups
@@ -386,9 +396,18 @@ export function dashboardPage(d: DashboardData): string {
     )
     .join('');
 
+  const meta = d.leaderboardMeta;
   const lbRows = d.leaderboard
-    .map((r, i) => `<div class="lb-row${r.userId === d.user.id ? ' me' : ''}"><span class="lb-rank">${['🥇', '🥈', '🥉'][i] ?? `#${i + 1}`}</span><span class="lb-name">${esc(r.name)}${r.company ? ` <span class="muted small">• ${esc(r.company)}</span>` : ''}</span><span class="lb-val">${nfmt(r.netWorth)} 🍀</span></div>`)
+    .map((r, i) => `<div class="lb-row${r.userId === d.user.id ? ' me' : ''}"><span class="lb-rank">${['🥇', '🥈', '🥉'][i] ?? `#${i + 1}`}</span><span class="lb-name">${esc(r.name)}<span class="muted small lb-sub">${esc(r.sub)}</span></span><span class="lb-val">${esc(r.valueLabel)}</span></div>`)
     .join('');
+  const lbCatTabs = meta.categories
+    .map((c) => `<a class="lb-tab${c.id === meta.categoryId ? ' active' : ''}" href="/dashboard?lb=${c.id}&scope=${meta.scope}">${c.icon} ${esc(c.label)}</a>`)
+    .join('');
+  const lbScopeTabs = [
+    `<a class="lb-tab${meta.scope === 'global' ? ' active' : ''}" href="/dashboard?lb=${meta.categoryId}&scope=global">🌍 Global</a>`,
+    meta.serverAvailable ? `<a class="lb-tab${meta.scope === 'server' ? ' active' : ''}" href="/dashboard?lb=${meta.categoryId}&scope=server">🏠 This server</a>` : '',
+  ].join('');
+  const lbYourRank = meta.yourRank ? `Your rank: <strong>#${meta.yourRank}</strong> of ${nfmt(meta.totalPlayers)}` : 'Not ranked on this board yet.';
 
   const eventItems = [
     ...(d.market.drop ? [`<div class="event-row"><span>🎁</span><div><strong>Treasure Drop</strong><div class="muted small">${esc(d.market.drop.desc.slice(0, 120))}</div><div class="small">Ends in ${timeLeft(d.market.drop.endsAt, d.now)} — run <code>grab</code></div></div></div>`] : []),
@@ -521,9 +540,11 @@ export function dashboardPage(d: DashboardData): string {
         <div class="panel-head"><h3>🌍 Live events &amp; auctions</h3></div>
         <div class="events">${eventItems || '<p class="muted">It is quiet in the valley right now. Events start every few minutes — watch <code>c?events</code>.</p>'}</div>
       </div>
-      <div class="panel">
-        <div class="panel-head"><h3>🏆 Leaderboard</h3></div>
-        <div class="lb-list">${lbRows || '<p class="muted">No players yet.</p>'}</div>
+      <div class="panel" id="leaderboard">
+        <div class="panel-head"><h3>🏆 Leaderboard</h3><span class="muted small">${lbYourRank}</span></div>
+        <div class="lb-scope">${lbScopeTabs}</div>
+        <div class="lb-tabs">${lbCatTabs}</div>
+        <div class="lb-list">${lbRows || '<p class="muted">No players on this board yet. Play a few rounds and check again.</p>'}</div>
       </div>
     </div>
   </section>

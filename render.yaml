@@ -1,10 +1,16 @@
 # Render Blueprint for Clover (dashboard + Discord bot in one web service)
 # Docs: https://render.com/docs/blueprint-spec
 #
+# Database:
+#  - SQLite (DB_PATH) is the fast local working database.
+#  - Neon Postgres (DATABASE_URL) is the durable mirror. It is created for this project
+#    (project "clover", region Singapore). Add the connection string as DATABASE_URL.
+#  - Even on Render's free plan (ephemeral disk), Clover restores from Neon on boot
+#    when the local SQLite file is empty, so player data survives deploys and restarts.
+#
 # Free plan notes:
 #  - Free web services sleep after 15 minutes without HTTP traffic, which also stops the bot.
-#  - The free plan has an ephemeral filesystem, so the SQLite database resets on every deploy.
-#  - For 24/7 operation and saved data, switch plan to "starter" and attach the disk below.
+#  - For 24/7 operation, switch plan to "starter" and attach the disk below.
 services:
   - type: web
     name: clover
@@ -29,12 +35,20 @@ services:
         sync: false
       - key: SESSION_SECRET
         generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: CLOUD_SYNC_SECONDS
+        value: "20"
       - key: DEFAULT_PREFIX
         value: c?
       - key: MARKET_TICK_MINUTES
         value: 10
       - key: EVENT_TICK_MINUTES
         value: 7
+      - key: LOTTERY_DRAW_HOURS
+        value: "6"
+      - key: LOTTERY_TICKET_PRICE
+        value: "250"
       - key: DB_PATH
         value: ./data/clover.db
     # Uncomment this block after switching the service to the Starter plan (or higher):

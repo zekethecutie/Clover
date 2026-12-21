@@ -42,7 +42,7 @@ export function saveUser(u: UserRow): void {
     `UPDATE users SET wallet=?, bank=?, level=?, xp=?, attr_luck=?, attr_charisma=?, attr_intellect=?, attr_stamina=?,
       attr_points=?, energy=?, energy_at=?, job_id=?, job_xp=?, job_level=?, shift_end=?, last_work=?, last_daily=?,
       daily_streak=?, last_rob=?, last_fish=?, inventory=?, effects=?, stats=?, title=?, credit_score=?,
-      loan_principal=?, loan_due=?, last_interest=? WHERE user_id=?`,
+      loan_principal=?, loan_due=?, last_interest=?, last_guild_id=? WHERE user_id=?`,
     u.wallet,
     u.bank,
     u.level,
@@ -71,7 +71,19 @@ export function saveUser(u: UserRow): void {
     u.loan_principal,
     u.loan_due,
     u.last_interest,
+    u.last_guild_id,
     u.user_id,
+  );
+}
+
+/** Remember that a user is part of a server, for local leaderboards. */
+export function touchGuildMember(guildId: string, userId: string): void {
+  run(
+    `INSERT INTO guild_members (guild_id, user_id, last_seen) VALUES (?, ?, ?)
+     ON CONFLICT(guild_id, user_id) DO UPDATE SET last_seen = excluded.last_seen`,
+    guildId,
+    userId,
+    Date.now(),
   );
 }
 
@@ -159,6 +171,7 @@ export function itemCount(u: UserRow, key: string): number {
 }
 
 export function addItem(u: UserRow, key: string, qty = 1): void {
+  if (!ITEMS[key] || qty <= 0) return;
   const inv = getInventory(u);
   inv[key] = (inv[key] ?? 0) + qty;
   setInventory(u, inv);
@@ -216,9 +229,30 @@ export function effectiveCharisma(u: UserRow): number {
   return u.attr_charisma + Math.round(effectValue(u, 'charisma'));
 }
 
+/**
+ * Total luck = base attribute + passive items + potions + active world events + pet bonus.
+ * Pet bonus is added by the caller-facing helper to avoid a circular import with systems/pets.
+ */
 export function effectiveLuck(u: UserRow): number {
   const mods = globalMods();
-  return u.attr_luck + itemBonuses(u).luck + effectValue(u, 'luck') + mods.luck;
+  return u.attr_luck + itemBonuses(u).luck + effectValue(u, 'luck') + mods.luck + petLuckBonus(u.user_id);
+}
+
+/** Small cached lookup so every luck calculation does not hit the pets table hard. */
+const petLuckCache = new Map<string, { value: number; at: number }>();
+export function petLuckBonus(userId: string): number {
+  const cached = petLuckCache.get(userId);
+  const now = Date.now();
+  if (cached && now - cached.at < 30_000) return cached.value;
+  const pet = get<{ level: number }>('SELECT level FROM pets WHERE user_id = ?', userId);
+  const value = pet ? Math.min(15, Math.floor(pet.level / 2)) : 0;
+  if (petLuckCache.size > 2000) petLuckCache.clear();
+  petLuckCache.set(userId, { value, at: now });
+  return value;
+}
+export function clearPetLuckCache(userId?: string): void {
+  if (userId) petLuckCache.delete(userId);
+  else petLuckCache.clear();
 }
 
 /** Passive income tax-free wallet change with a transaction log. */

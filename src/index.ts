@@ -1,7 +1,7 @@
-import { ActivityType, Client, Events, GatewayIntentBits, Partials, PermissionFlagsBits, TextChannel } from 'discord.js';
+import { ActivityType, Client, Events, GatewayIntentBits, Partials, type ClientPresenceStatus } from 'discord.js';
 import { config } from './config.js';
 import { initSchema } from './db.js';
-import { getGuild, getUser } from './lib/state.js';
+import { getGuild } from './lib/state.js';
 import { runPrefix, runSlash } from './lib/command.js';
 import { handleComponent } from './lib/interactions.js';
 import { slashCommandData } from './lib/registry.js';
@@ -11,23 +11,61 @@ import { checkAutomod } from './systems/automod.js';
 import { startWebServer, setWebClient } from './web/server.js';
 import { makeBanner } from './lib/banner.js';
 import { C, embed } from './lib/theme.js';
+import { BOT_STATUSES, pickLine } from './lib/narrator.js';
+import { trackSecretCodes } from './systems/cheats.js';
+import { lotteryTick } from './systems/lottery.js';
+import { initCloud, startCloudSync, flushCloudOnExit, cloudStatus } from './systems/cloudSync.js';
 import './commands/index.js';
 
 process.on('unhandledRejection', (e) => console.error('[unhandledRejection]', e));
 process.on('uncaughtException', (e) => console.error('[uncaughtException]', e));
 
-initSchema();
-ensureMarketInit();
-
 let client: Client | null = null;
 let scheduler: NodeJS.Timeout | null = null;
+let lotteryTimer: NodeJS.Timeout | null = null;
+let presenceTimer: NodeJS.Timeout | null = null;
+
+const ACTIVITY_TYPES: Record<string, ActivityType> = {
+  Playing: ActivityType.Playing,
+  Watching: ActivityType.Watching,
+  Listening: ActivityType.Listening,
+  'Competing in': ActivityType.Competing,
+};
+
+function startScheduler(): void {
+  if (!scheduler) {
+    scheduler = setInterval(() => void eventsTick(), config.tickSeconds * 1000);
+  }
+  if (!lotteryTimer) {
+    lotteryTimer = setInterval(() => {
+      void lotteryTick().catch((e) => console.error('[lottery]', e));
+    }, config.tickSeconds * 1000);
+  }
+}
+
+function rotatePresence(c: Client): void {
+  const set = () => {
+    if (!c.user) return;
+    const s = BOT_STATUSES[Math.floor(Math.random() * BOT_STATUSES.length)]!;
+    const type = ACTIVITY_TYPES[s.type] ?? ActivityType.Playing;
+    const statuses: ClientPresenceStatus[] = ['online', 'idle', 'dnd'];
+    try {
+      c.user.setPresence({
+        activities: [{ name: s.name.slice(0, 128), type }],
+        status: pickLine([statuses[0]!, statuses[0]!, statuses[0]!, statuses[1]!]) as ClientPresenceStatus,
+      });
+    } catch {
+      /* presence is cosmetic */
+    }
+  };
+  set();
+  if (!presenceTimer) presenceTimer = setInterval(set, 50_000);
+}
 
 async function startBot(): Promise<void> {
   if (!config.token) {
     console.warn('⚠️ DISCORD_TOKEN is not set. The bot will not connect. The dashboard will still run.');
-    if (!scheduler) {
-      scheduler = setInterval(() => void eventsTick(), config.tickSeconds * 1000);
-    }
+    startScheduler();
     return;
   }
 
@@ -46,10 +84,7 @@ async function startBot(): Promise<void> {
 
   client.once(Events.ClientReady, async (c) => {
     console.log(`✅ Logged in as ${c.user.tag} (${c.user.id})`);
-    c.user.setPresence({
-      activities: [{ name: '/help • c?help', type: ActivityType.Playing }],
-      status: 'online',
-    });
+    rotatePresence(c);
 
     // Slash command registration
     try {
@@ -68,10 +103,8 @@ async function startBot(): Promise<void> {
     }
 
     // Start the world scheduler
-    if (!scheduler) {
-      scheduler = setInterval(() => void eventsTick(), config.tickSeconds * 1000);
-      setTimeout(() => void eventsTick(), 8_000);
-    }
+    startScheduler();
+    setTimeout(() => void eventsTick(), 8_000);
   });
 
   client.on(Events.InteractionCreate, async (interaction) => {
@@ -91,6 +124,12 @@ async function startBot(): Promise<void> {
       if (blocked) return;
     } catch (e) {
       console.error('[automod]', e);
+    }
+    // Secret words: say any of them 3 times anywhere in chat to unlock a prize
+    try {
+      await trackSecretCodes(message);
+    } catch (e) {
+      console.error('[secret codes]', e);
     }
     await runPrefix(message.client, message);
   });
@@ -113,7 +152,7 @@ async function startBot(): Promise<void> {
             .replaceAll('{server}', member.guild.name)
             .replaceAll('{count}', String(member.guild.memberCount));
           const banner = makeBanner('WELCOME', `Member #${member.guild.memberCount} in ${member.guild.name}`.slice(0, 60), 'green', '🍀');
-          await (ch as TextChannel)
+          await (ch as any)
             .send({
               content: text,
               embeds: [embed({ desc: `Start your story with \`${g.prefix}help\` — work, trade, build a company and play.`, color: C.green, banner })],
@@ -130,12 +169,52 @@ async function startBot(): Promise<void> {
   await client.login(config.token);
 }
 
-// Start the dashboard and the bot in the same process
-startWebServer();
-startBot().catch((e) => {
-  console.error('❌ Bot failed to start:', e);
-  if (!scheduler) scheduler = setInterval(() => void eventsTick(), config.tickSeconds * 1000);
-});
+async function main(): Promise<void> {
+  initSchema();
+  ensureMarketInit();
 
-// refresh tick on boot to warm the market
+  // Connect to Neon (if DATABASE_URL is set) before anything starts using the database.
+  const cloud = await initCloud();
+  console.log(
+    cloud.enabled
+      ? `☁️  Neon cloud sync: ${cloud.ready ? 'connected' : 'unavailable (local only)'} — ${cloud.message}`
+      : '☁️  Neon cloud sync: off (set DATABASE_URL to enable)',
+  );
+  startCloudSync();
+
+  // Start the dashboard and the bot in the same process
+  startWebServer();
+  try {
+    await startBot();
+  } catch (e) {
+    console.error('❌ Bot failed to start:', e);
+    startScheduler();
+  }
+}
+
+let exitHooked = false;
+function hookShutdown(): void {
+  if (exitHooked) return;
+  exitHooked = true;
+  const shutdown = async (signal: string) => {
+    console.log(`\n👋 ${signal} received — flushing data to Neon and closing.`);
+    try {
+      if (scheduler) clearInterval(scheduler);
+      if (lotteryTimer) clearInterval(lotteryTimer);
+      if (presenceTimer) clearInterval(presenceTimer);
+      await flushCloudOnExit();
+      client?.destroy();
+    } catch {
+      /* ignore */
+    }
+    process.exit(0);
+  };
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  process.on('SIGINT', () => void shutdown('SIGINT'));
+  process.on('beforeExit', () => void flushCloudOnExit());
+}
+
+hookShutdown();
+void main();
 setTimeout(() => tickMarket(false), 3000);
+setTimeout(() => void cloudStatus(), 100);

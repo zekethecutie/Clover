@@ -16,8 +16,14 @@ export const config = {
   eventTickMs: Math.max(1, Number(process.env.EVENT_TICK_MINUTES ?? 7)) * 60_000,
   tickSeconds: 15,
   dbPath: process.env.DB_PATH ?? './data/clover.db',
+  // Neon Postgres sync (optional). When DATABASE_URL is set, SQLite is mirrored to Neon.
+  databaseUrl: (process.env.DATABASE_URL ?? '').trim(),
+  cloudSyncSeconds: Math.max(5, Number(process.env.CLOUD_SYNC_SECONDS ?? 20)),
+  // Lottery: one draw every N hours, tickets cost this much
+  lotteryDrawHours: Math.max(1, Number(process.env.LOTTERY_DRAW_HOURS ?? 6)),
+  lotteryTicketPrice: Math.max(10, Number(process.env.LOTTERY_TICKET_PRICE ?? 250)),
   currency: '🍀',
   currencyName: 'Clovers',
   botName: 'Clover',
-  version: '1.0.0',
+  version: '1.2.0',
 };
