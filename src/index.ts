@@ -13,6 +13,7 @@ import { makeBanner } from './lib/banner.js';
 import { C, embed } from './lib/theme.js';
 import { BOT_STATUSES, pickLine } from './lib/narrator.js';
 import { trackSecretCodes } from './systems/cheats.js';
+import { noteMessageForDrops } from './systems/drops.js';
 import { ensureAppEmojis } from './lib/emojis.js';
 import { lotteryTick } from './systems/lottery.js';
 import { initCloud, startCloudSync, flushCloudOnExit, cloudStatus } from './systems/cloudSync.js';
@@ -133,6 +134,12 @@ async function startBot(): Promise<void> {
       if (blocked) return;
     } catch (e) {
       console.error('[automod]', e);
+    }
+    // Grab drops: cash stashes and crates can fall in any active chat channel
+    try {
+      await noteMessageForDrops(message);
+    } catch (e) {
+      console.error('[drops]', e);
     }
     // Secret words: say any of them 3 times anywhere in chat to unlock a prize
     try {

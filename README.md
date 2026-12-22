@@ -153,7 +153,7 @@ The repo includes a [`render.yaml`](render.yaml) Blueprint: one Web Service runs
 - API: `/api/public/leaderboard?category=traders&scope=server&guild=<id>&limit=10`.
 
 ### 🌍 Live world events
-- Auctions (6-minute timer, Quick Bid button, NPC mystery bidder, refunds when outbid), Treasure Drops (`grab` or button), Flash Sale (-30% store), Clover Festival, Gold Rush, Sector Boom, Market Panic, Pickpocket (bank is safe).
+- Auctions (6-minute timer, Quick Bid button, NPC mystery bidder, refunds when outbid), **live chat drops** (cash stashes, crates, collectibles, golden clovers and traps fall in active channels — race with `grab` or the Grab button), `rain [count]` for admins, crew `heist` (start, join, split the loot), Flash Sale (-30% store), Clover Festival, Gold Rush, Sector Boom, Market Panic, Pickpocket (bank is safe).
 - Announcements go to the channel set with `setevents`; event embeds get a matching pixel emoji reaction.
 
 ### 🛡️ Moderation
@@ -221,7 +221,7 @@ The repo includes a [`render.yaml`](render.yaml) Blueprint: one Web Service runs
 | Market | `market` `stock` `invest buy` `invest sell` `portfolio` `news` |
 | Gambling | `slots` `coinflip` `dice` `roulette` `blackjack` `highlow` `lottery` |
 | Games | `trivia` `fish` `quest` |
-| Events | `events` `auction` `bid` `grab` |
+| Events | `events` `auction` `bid` `grab` `rain` `heist` |
 | Valley life | `pet` `lottery` `poll` `wyr` `fortune` `codes` `8ball` `choose` `rps` `ship` `roast` `compliment` `joke` `avatar` `roll` |
 | Utility | `start` `help` `ping` `prefix` `setprefix` `invite` `serverinfo` `userinfo` `about` `uptime` |
 | Moderation | `kick` `ban` `unban` `timeout` `warn` `warnings` `clearwarn` `purge` `slowmode` `lock` `unlock` `addrole` `removerole` `nick` `automod` `welcome` `autorole` `setlogs` `setevents` |

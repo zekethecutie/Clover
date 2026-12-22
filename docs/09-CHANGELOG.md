@@ -2,6 +2,21 @@
 
 Newest at the top. One entry per session or meaningful change: what was done, what was checked, what remains.
 
+## 2026-12-22 — SlotBot-style grab drops, rain, heists + deploy
+
+### Added
+- **Live chat drops** (`src/systems/drops.ts`, called from `index.ts` MessageCreate): every human message in a text channel can roll a drop (default 1 in 130, configurable `CHAT_DROP_CHANCE`, min gap `CHAT_DROP_MIN_SECONDS` = 75s per guild, max one open drop per channel). Drop kinds: **cash stash** ("Did you see that fancy CEO drop their cash stash? Quick, use `c?grab` before they notice!" — SlotBot-style), **crate** (random item), **collectible** (weighted by rarity), **golden clover** (6k–15k 🍀), **trap** (tax bill, small fine). Each drop posts an embed + **Grab!** button `drop:grab:<id>`, lasts 45–60s, first claim wins. On claim the original message is edited to show the winner.
+- **Channel-aware `grab`**: finds the drop in the current channel first, then guild, then a single global drop. Rain parcels allow **one per person** across the whole rain (checked against recent drop rows).
+- **`rain [count]`** (Manage Server): drops 1–10 cash parcels (default 5) in the channel, 2-minute timer, one per person. Auto **Clover Rain** world event (5 parcels in the most recently active chat channel) added to the scheduler; active channels are remembered in memory + kv (`active_channels`).
+- **`heist [start [stake] | join | info]`** (alias `bankjob`): crew bank heist. Host stakes 250–20,000 🍀 (default 500), 90-second join window, Join button `heist:join:<id>`. Odds 42% with 2 crew, +11% per extra (max 88%). Success: stake back + share of loot (2,500–6,000 + 800 per crew). Fail: stakes stay in bank. Under 2 crew: refunded/cancelled. Settled in `eventsTick` via `processHeists`; auto heists (no host) added to random events.
+- **World drops** (`spawnWorldDrops`): scheduled treasure drops now post directly into each guild's event channel (max 5) or the most recent active channel, with Grab button; legacy `activeDrop`/`claimDrop`/`spawnDrop` exports kept from `events.ts`.
+- Narrator lines for heists (`heist`, `heistWon`, `heistFail`).
+- **Smoke tests** extended: cash drop claim/duplicate rejection, trap fine, rain one-per-person, heist create/join/settle.
+- **Deploy**: Render web service `clover` created from this branch (free plan, Singapore, Node 24, health check `/api/health`) with Neon project `clover` (branch main, `neondb_owner`) as `DATABASE_URL`, generated `SESSION_SECRET`, and `PUBLIC_URL` set to the Render URL. `DISCORD_TOKEN`, `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` were empty in the local `.env`, so the bot cannot log in until the user adds them in Render → Environment.
+
+### Checked
+- `npm run build` passes; `npm test` passes (all previous checks + new drop/trap/rain/heist assertions).
+
 ## 2026-12-21 — Version 2.0.0 "Clover World" phase
 
 ### Added

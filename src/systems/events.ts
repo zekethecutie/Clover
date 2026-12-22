@@ -15,10 +15,12 @@ import { tickMarket } from './market.js';
 import { activeEvents } from './modifiers.js';
 import { NARRATOR, pickLine } from '../lib/narrator.js';
 import { reactAlias } from '../lib/emojis.js';
+import { flushActiveChannels, hasActiveWorldDrop, pickActiveChannel, processHeists, setDropsClient, spawnAutoHeist, spawnDrop, spawnRain, activeHeist } from './drops.js';
 
 let client: Client | null = null;
 export function setEventsClient(c: Client): void {
   client = c;
+  setDropsClient(c);
 }
 
 type Payload = { embeds: EmbedBuilder[]; files?: any[]; components?: ActionRowBuilder<MessageActionRowComponentBuilder>[] };
@@ -38,7 +40,7 @@ export async function announce(payload: Payload): Promise<number> {
       const title = String((payload.embeds?.[0] as any)?.data?.title ?? '');
       const alias = title.includes('AUCTION')
         ? 'coin'
-        : title.includes('TREASURE DROP')
+        : title.includes('TREASURE DROP') || title.includes('Cash stash') || title.includes('Crate on the loose') || title.includes('Rare find') || title.includes('Golden Clover')
           ? 'gift'
           : title.includes('LOTTERY')
             ? 'crown'
@@ -71,11 +73,6 @@ export function activeAuctions(now = Date.now()): AuctionRow[] {
 
 export function getAuction(id: number): AuctionRow | undefined {
   return get<AuctionRow>('SELECT * FROM auctions WHERE id = ?', id);
-}
-
-export function activeDrop(now = Date.now()): (Omit<WorldEventRow, 'data'> & { data: Record<string, any> }) | undefined {
-  const ev = activeEvents(now).find((e) => e.row.type === 'drop' && !e.data.claimed);
-  return ev ? { ...ev.row, data: ev.data } : undefined;
 }
 
 /** Upcoming / active event list for the events command and dashboard. */
@@ -325,63 +322,9 @@ export function recordGrace(auctionId: number, now = Date.now()): void {
   kvSet(`auction_grace_${auctionId}`, String(now + 25_000));
 }
 
-// ---------------- Drops (grab) ----------------
-
-const DROP_ITEMS = ['clover_crate', 'mystery_box', 'luck_potion', 'fortune_potion', 'speed_potion', 'gold_bar'];
-const DROP_SPOTS = ['washed up on the shore of Clover Lake', 'left on the steps of the bank', 'dropped outside McClover\'s', 'hidden under the old oak tree', 'sitting in the middle of the town square', 'fallen off the back of a delivery truck'];
-
-export async function spawnDrop(now = Date.now()): Promise<void> {
-  if (activeDrop(now)) return;
-  const cash = rnd(900, 5200);
-  const itemKey = pick(DROP_ITEMS);
-  const hasItem = Math.random() < 0.45;
-  const reward = hasItem ? { kind: 'item', key: itemKey, amount: 1 } : { kind: 'cash', amount: cash };
-  const label = hasItem ? `${ITEMS[itemKey]!.icon} **${ITEMS[itemKey]!.name}**` : `${fmt(cash)} 🍀`;
-  const endAt = now + rnd(2, 4) * MINUTE;
-  const spot = pick(DROP_SPOTS);
-  const desc = `A crate containing ${label} was ${spot}! The first player to run **\`grab\`** takes it.`;
-  run(
-    'INSERT INTO world_events (type, title, description, data, starts_at, ends_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    'drop',
-    'Treasure Drop!',
-    desc,
-    JSON.stringify({ reward, claimed: false }),
-    now,
-    endAt,
-    now,
-  );
-  await announceEvent('TREASURE DROP!', 'First to grab wins the crate', `*${pickLine(NARRATOR.drop)}*\n\n${desc}\n\nEnds <t:${Math.floor(endAt / 1000)}:R>. Use \`${config.defaultPrefix}grab\` or the **Grab** button.`, 'teal', C.teal, 'GRAB IT',
-    [
-      new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
-        new ButtonBuilder().setCustomId('drop:grab').setLabel('Grab!').setEmoji('🎁').setStyle(ButtonStyle.Success),
-      ),
-    ],
-  );
-}
-
-export function claimDrop(u: UserRow, now = Date.now()): { ok: boolean; text: string } {
-  const drop = activeDrop(now);
-  if (!drop) return { ok: false, text: 'There is no active drop right now. Keep an eye on `events`!' };
-  const reward = drop.data.reward as { kind: 'cash' | 'item'; amount: number; key?: string };
-  const d = drop.data;
-  d.claimed = true;
-  d.claimedBy = u.user_id;
-  run('UPDATE world_events SET data = ?, ends_at = ? WHERE id = ?', JSON.stringify(d), now, drop.id);
-
-  if (reward.kind === 'cash') {
-    addMoney(u, reward.amount, 'drop', 'Treasure drop');
-    incStat(u, 'drops_claimed');
-    addXP(u, 30);
-    saveUser(u);
-    return { ok: true, text: `*${pickLine(NARRATOR.grabWon)}*\nYou grabbed the crate and found **${clv(reward.amount)}**! 🎉` };
-  }
-  const key = reward.key ?? 'clover_crate';
-  addItem(u, key, reward.amount);
-  incStat(u, 'drops_claimed');
-  addXP(u, 30);
-  saveUser(u);
-  return { ok: true, text: `*${pickLine(NARRATOR.grabWon)}*\nYou grabbed the crate and found ${ITEMS[key]?.icon ?? '🎁'} **${ITEMS[key]?.name ?? key}**! 🎉` };
-}
+// ---------------- Drops (grab) & heists ----------------
+// Drops and heists live in ./drops.ts. Keep the old exports for existing callers.
+export { activeDrop, claimDrop, spawnDrop } from './drops.js';
 
 // ---------------- Other world events ----------------
 
@@ -493,6 +436,10 @@ export async function eventsTick(now = Date.now()): Promise<void> {
     // 2. Auctions: NPC bids and settlement
     await processAuctions(now);
 
+    // 2b. Heists that ran out of time
+    await processHeists(now);
+    flushActiveChannels();
+
     // 3. Spawn a new world event on the schedule
     const last = Number(kvGet('last_event_tick') ?? 0);
     if (now - last >= config.eventTickMs) {
@@ -512,12 +459,17 @@ export async function eventsTick(now = Date.now()): Promise<void> {
 
 async function spawnRandomEvent(now: number): Promise<void> {
   const hasAuction = activeAuctions(now).length >= 2;
-  const hasDrop = !!activeDrop(now);
+  const hasDrop = hasActiveWorldDrop(now);
   const hasSale = activeEvents(now).some((e) => e.row.type === 'flash_sale');
   const hasFestival = activeEvents(now).some((e) => e.row.type === 'festival');
   const options: [() => Promise<unknown>, number][] = [];
   if (!hasAuction) options.push([() => spawnAuction(now), 30]);
-  if (!hasDrop) options.push([() => spawnDrop(now), 24]);
+  if (!hasDrop) options.push([() => spawnDrop(now), 22]);
+  // Clover rain: a burst of grab parcels in the most active channel
+  options.push([() => autoRain(now), 8]);
+  // An open bank heist the whole server can join
+  const hasHeist = all<GuildRow>('SELECT * FROM guilds').length > 0;
+  if (hasHeist) options.push([() => autoHeistEvent(now), 7]);
   options.push([() => spawnMarketShock(now), 14]);
   if (!hasFestival) options.push([() => spawnFestival(now), 10]);
   if (!hasSale) options.push([() => spawnFlashSale(now), 10]);
@@ -525,6 +477,32 @@ async function spawnRandomEvent(now: number): Promise<void> {
   if (!options.length) return;
   const fn = weighted(options);
   await fn();
+}
+
+async function autoRain(now: number): Promise<void> {
+  const active = pickActiveChannel();
+  if (!active) return;
+  const g = get<GuildRow>('SELECT * FROM guilds WHERE guild_id = ?', active.guildId);
+  const prefix = g?.prefix || config.defaultPrefix;
+  const posted = await spawnRain({ guildId: active.guildId, channelId: active.channelId, prefix, count: 5, now, world: true });
+  if (posted > 0) {
+    await announce({
+      embeds: [
+        embed({
+          title: '☔ Clover Rain!',
+          desc: `*${pickLine(NARRATOR.drop)}*\n\nA cloud burst over the valley dropped **${posted} cash parcels** in <#${active.channelId}>! Each player can grab one. Quick, use \`${prefix}grab\`!`,
+          color: C.blue,
+        }),
+      ],
+    });
+  }
+}
+
+async function autoHeistEvent(now: number): Promise<void> {
+  const active = pickActiveChannel();
+  if (!active) return;
+  if (activeHeist(active.guildId, now)) return;
+  await spawnAutoHeist({ guildId: active.guildId, channelId: active.channelId, stake: 500, now });
 }
 
 export function eventTimeLeft(endsAt: number, now = Date.now()): string {

@@ -2,7 +2,8 @@ import { MessageFlags, type ButtonInteraction } from 'discord.js';
 import { kvGet, run } from '../db.js';
 import { addMoney, applyPassive, getUser, incStat, saveUser } from './state.js';
 import { clv, embed, C, fmt } from './theme.js';
-import { bidStep, claimDrop, getAuction, placeBid, recordGrace } from '../systems/events.js';
+import { bidStep, getAuction, placeBid, recordGrace } from '../systems/events.js';
+import { claimDrop, joinHeist } from '../systems/drops.js';
 import { assetLabel, executeTrade, loadOffer, saveOffer } from '../systems/trading.js';
 import { MARRIAGE_COST, marriageBlocker, marry } from '../systems/relations.js';
 
@@ -162,16 +163,30 @@ export async function marryDecline(i: ButtonInteraction, fromId: string): Promis
   });
 }
 
-/** "Grab!" button on treasure drops. First press wins. */
-export async function buttonGrab(i: ButtonInteraction): Promise<void> {
+/** "Grab!" button on treasure drops. First press wins (rain parcels: one per person). */
+export async function buttonGrab(i: ButtonInteraction, dropId?: number): Promise<void> {
   const u = getUser(i.user.id);
   applyPassive(u);
-  const res = claimDrop(u);
+  const res = claimDrop(u, { dropId, channelId: i.channelId, guildId: i.guildId });
   if (!res.ok) {
     await i.reply({ content: res.text, flags: MessageFlags.Ephemeral });
     return;
   }
   await i.reply({
-    embeds: [embed({ title: '🎁 Treasure grabbed!', desc: `<@${i.user.id}> ${res.text}`, color: C.teal })],
+    embeds: [embed({ title: res.title, desc: `<@${i.user.id}> ${res.text}`, color: res.color })],
+  });
+}
+
+/** "Join the Heist" button. */
+export async function buttonHeistJoin(i: ButtonInteraction, eventId: number): Promise<void> {
+  const u = getUser(i.user.id);
+  applyPassive(u);
+  const res = await joinHeist(u, i.guildId ?? '', eventId);
+  if (!res.ok) {
+    await i.reply({ content: res.error ?? 'Could not join the heist.', flags: MessageFlags.Ephemeral });
+    return;
+  }
+  await i.reply({
+    embeds: [embed({ title: '🕶️ You are in!', desc: `<@${i.user.id}> ${res.text}`, color: C.gold })],
   });
 }

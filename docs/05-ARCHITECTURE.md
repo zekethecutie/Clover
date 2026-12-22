@@ -1,5 +1,13 @@
 # 05 · Architecture and operations
 
+## Live drops, rain and heists (`src/systems/drops.ts`)
+
+- `noteMessageForDrops(message)` runs on every human message in `index.ts` before command parsing. It records the channel in `activeChannels` (flushed to kv `active_channels` by `eventsTick`), then rolls a drop with probability `1/CHAT_DROP_CHANCE` (default 130), minimum `CHAT_DROP_MIN_SECONDS` (75s) per guild and only when the channel has no open drop.
+- Drop kinds: `stash` (cash 1,200–5,200), `crate` (random item), `collectible` (rarity-weighted), `clover` (cash 6,000–15,000), `trap` (fine 350–1,400). Rows live in `world_events` with `type='drop'` and JSON `data` (`kind`, `reward`, `guildId`, `channelId`, `messageId`, `slots`, `claims[]`, `rainId?`, `world`). Buttons use `drop:grab:<id>` (legacy `drop:grab` still works).
+- `claimDrop(user, {channelId, guildId, dropId})` picks the drop in the user's channel first, then guild, then a single global drop; rain drops (`rainId`) allow one parcel per user across the rain. `spawnRain` posts 1–10 parcels (command `rain` needs Manage Server; auto rain uses the most recent active channel).
+- **Heists**: `world_events` rows `type='heist'` with JSON (`guildId`, `channelId`, `hostId`, `stake`, `pot`, `players[]`, `status`, `messageId`). `startHeist`/`createHeist` charges the host, `joinHeist` charges each joiner (button `heist:join:<id>` or `heist join`), `processHeists` settles in `eventsTick` (refund if <2 crew; odds 42% + 11% per extra member up to 88%; success pays stake + loot share).
+- Scheduler: `spawnRandomEvent` now picks auctions, world drops, auto rain, auto heist, market shocks, festival, flash sale, robbery (weights in `events.ts`).
+
 ## Stack
 
 - **Runtime:** Node.js 24 (`>=22.13`), TypeScript, ESM (`"type": "module"`), `tsc` build to `dist/`.

@@ -8,6 +8,7 @@ Version `2.0.0` — "Clover World" phase. The bot, the renderer, the website and
 
 ### Done in this phase
 - [x] Collectibles with own live value curves + collection table + `collect` commands.
+- [x] SlotBot-style live chat drops (`grab`), auto/scheduled treasure drops, `rain`, crew `heist` events, deploy on Render + Neon (2026-12-22).
 - [x] Trading (`trade` with buttons), auctions with collectible/special lots.
 - [x] Marry/divorce/adopt/disown/family/hug/pat (`life.ts`, `relations` table).
 - [x] Offices/properties: 8 tiers including houses and mansions, 18 furniture items, 11 themes, bonus wired to company revenue and staff capacity.

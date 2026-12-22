@@ -4,7 +4,21 @@
 > When a prompt is added or changed, put it under "Latest" and move the old one under "History".
 > If an earlier prompt was not saved word-for-word, say so here instead of inventing it.
 
-## Latest prompt (verbatim — 2026-12-21)
+## Latest prompt (verbatim — 2026-12-22)
+
+Attached screenshot: a SlotBot app message — "Did you see that fancy CEO drop their cash stash? Quick, use `~grab` before they notice!" with a reaction and palette of buttons. The user wrote:
+
+```text
+do those steps yourself, you have connection to my render and neon base, everything else, deploy it yourself, you have access to them
+
+and u see these commands by slotbot, stuff like these as well, even other similar features like this, work on it
+
+Continue working greatly on these features
+```
+
+Our reading: (1) deploy Clover to Render with the Neon database; (2) expand the drop system into SlotBot-style live chat events — random cash stashes/crates/collectibles that fall in active chat channels with a short timer and a `grab` race, plus similar live group features (trap picks, rain parcels, crew heist).
+
+## Previous prompt (verbatim — 2026-12-21)
 
 Continued from the previous turn: "continue what you were doign before you were interrupted, and then do these tasks below as a follow up after: or as said, explained and mentioned". The new text was:
 

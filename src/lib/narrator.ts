@@ -108,6 +108,21 @@ export const NARRATOR = {
     'You got there first. Inside, a small surprise.',
     'A lucky find, grabbed fair and square.',
   ],
+  heist: [
+    'Word is the Clover Bank vault has a soft hinge and a hard guard.',
+    'A crew is forming in the back room of the cafe. Bring your stake.',
+    'The blueprint is on the table. Somebody has to go first.',
+  ],
+  heistWon: [
+    'The vault door opens like a polite guest.',
+    'Clean in, clean out, and nobody tripped the alarm.',
+    'The crew splits the haul and walks away whistling.',
+  ],
+  heistFail: [
+    'The alarm went off before the vault even blinked.',
+    'Somebody stepped on a creaky floorboard. Classic.',
+    'The getaway van was parked in the wrong alley.',
+  ],
   grabLost: [
     'Someone else got there first. Next time.',
     'The crate is already gone. The rumour mill moves fast.',

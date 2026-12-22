@@ -38,7 +38,13 @@ export async function handleComponent(i: ComponentInteraction): Promise<void> {
     }
     if (root === 'drop' && parts[1] === 'grab') {
       const { buttonGrab } = await import('./componentActions.js');
-      await buttonGrab(i as any);
+      const id = parts[2] ? Number(parts[2]) : undefined;
+      await buttonGrab(i as any, Number.isFinite(id) ? id : undefined);
+      return;
+    }
+    if (root === 'heist' && parts[1] === 'join') {
+      const { buttonHeistJoin } = await import('./componentActions.js');
+      await buttonHeistJoin(i as any, Number(parts[2]));
       return;
     }
     if (root === 'onboard' && i.isButton()) {

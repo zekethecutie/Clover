@@ -33,4 +33,5 @@ npm test   # offline systems + renderer smoke
 
 ## Known state (see docs/04-PLAN.md for the live list)
 - Version 2.0.0: Clover World phase built (3D city, interactive `look`, 60 wearables, 8 property tiers, duel/rizz/family images, docs).
-- Not yet verified in a live Discord client (no token in the dev VM) and not yet deployed with real secrets.
+- Live chat events live in `src/systems/drops.ts`: SlotBot-style `grab` drops in active channels, world drops, `rain`, crew `heist`.
+- Deployed on Render (`clover` service, branch `freebuff/132bdd9c4fe8c7e7989da4a2`) with Neon `clover`. `DISCORD_TOKEN`/`DISCORD_CLIENT_ID`/`DISCORD_CLIENT_SECRET` are not set there yet, so the bot stays offline until the user adds them.

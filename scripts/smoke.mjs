@@ -76,6 +76,43 @@ const d = games.settleDuel(A, B, 500, 'left');
 const aAfter = st.getUser(A.user_id), bAfter = st.getUser(B.user_id);
 assert(aAfter.wallet > 0 && d.text.includes('500'), 'settleDuel text: ' + d.text);
 
+// grab drops: channel match, first wins, trap, one-per-person rain
+const dr = await import('../dist/systems/drops.js');
+const U1 = st.getUser(A.user_id), U2 = st.getUser(B.user_id);
+const d1 = dr.createDropRow({ guildId: 'g1', channelId: 'ch1', prefix: 'c?', kind: 'stash', rewardOverride: { kind: 'cash', amount: 1234 } });
+const w1 = st.getUser(A.user_id).wallet;
+let cr = dr.claimDrop(st.getUser(A.user_id), { guildId: 'g1', channelId: 'ch1' });
+assert(cr.ok && cr.text.includes('1,234'), 'cash drop claim: ' + cr.text);
+assert(st.getUser(A.user_id).wallet === w1 + 1234, 'cash drop credited');
+cr = dr.claimDrop(st.getUser(B.user_id), { guildId: 'g1', channelId: 'ch1' });
+assert(!cr.ok, 'second claim on same drop rejected');
+assert(dr.listActiveDrops().every((d) => d.id !== d1.id), 'claimed drop no longer active');
+const trapRow = dr.createDropRow({ guildId: 'g1', channelId: 'ch2', kind: 'trap', rewardOverride: { kind: 'trap', amount: 100 } });
+const w2 = st.getUser(B.user_id).wallet;
+cr = dr.claimDrop(st.getUser(B.user_id), { dropId: trapRow.id });
+assert(cr.ok && cr.trap, 'trap resolved');
+assert(st.getUser(B.user_id).wallet === Math.max(0, w2 - 100), 'trap fine deducted');
+const rainRows = [
+  dr.createDropRow({ guildId: 'g1', channelId: 'ch3', kind: 'stash', rainId: 'rain_test', rewardOverride: { kind: 'cash', amount: 500 } }),
+  dr.createDropRow({ guildId: 'g1', channelId: 'ch3', kind: 'stash', rainId: 'rain_test', rewardOverride: { kind: 'cash', amount: 700 } }),
+];
+assert(rainRows.length === 2, 'rain rows created');
+assert(dr.claimDrop(st.getUser(A.user_id), { guildId: 'g1', channelId: 'ch3' }).ok, 'rain parcel 1 claimed by A');
+assert(!dr.claimDrop(st.getUser(A.user_id), { guildId: 'g1', channelId: 'ch3' }).ok, 'A cannot take a second rain parcel');
+assert(dr.claimDrop(st.getUser(B.user_id), { guildId: 'g1', channelId: 'ch3' }).ok, 'rain parcel 2 claimed by B');
+
+// heist: create, join, settle
+const hst = dr.createHeist({ guildId: 'hg', channelId: 'hc', host: st.getUser(A.user_id), stake: 500, now: Date.now(), joinMs: 60_000 });
+assert(hst.ok, 'heist created: ' + (hst.error || ''));
+const jr = await dr.joinHeist(st.getUser(B.user_id), 'hg');
+assert(jr.ok, 'join heist: ' + (jr.error || ''));
+assert(dr.activeHeist('hg').data.players.length === 2, 'heist crew has 2 players');
+await dr.processHeists(Date.now() + 120_000);
+const doneH = dr.getHeist(hst.heist.id);
+assert(doneH.data.status === 'done' && ['success', 'fail'].includes(doneH.data.result), 'heist settled: ' + doneH.data.result);
+assert(!dr.activeHeist('hg'), 'no open heist after settle');
+console.log('ok: drops, trap, rain and heist logic');
+
 // renderer smoke: every wearable shape renders without throwing
 const { ITEMS } = await import('../dist/data/items.js');
 let n = 0;
