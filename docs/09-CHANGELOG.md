@@ -16,6 +16,7 @@ Newest at the top. One entry per session or meaningful change: what was done, wh
 
 ### Checked
 - `npm run build` passes; `npm test` passes (all previous checks + new drop/trap/rain/heist assertions).
+- Render deploy `dep-dcl4qi7avr4c73ehtf1g` live at https://clover-5s2o.onrender.com — `/api/health` returns 200 with `cloud.ready: true` ("In sync with Neon"), `/` and `/world` return 200. `bot: false` because Discord credentials were not available.
 
 ## 2026-12-21 — Version 2.0.0 "Clover World" phase
 
