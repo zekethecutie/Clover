@@ -14,8 +14,12 @@ Newest at the top. One entry per session or meaningful change: what was done, wh
 - **Full-screen world UI** (`src/web/pages.ts`, `public/world.css?v=4`): the 3D stage now fills the whole page under the top bar; the customise panel is a slide-over drawer (opens with ☰ Customize or Dress up/Room/Shop tabs, closes with ✕, backdrop, Esc or Explore). Added a full-screen button. Removed the old 50/50 split and mobile stacked layout.
 - **Login fixes** (`src/web/auth.ts`): Discord OAuth now sends `prompt=consent` instead of `prompt=none` (no more `consent_required` failures), and cookies use `res.append` so the state cookie is cleared instead of being overwritten by the session cookie; malformed cookies no longer throw.
 
+### Deployed
+- Commit `8cb97e6` pushed to `freebuff/132bdd9c4fe8c7e7989da4a2`; Render deploy `dep-dclt0i8u01pc73eflut0` live on `https://clover-5s2o.onrender.com`. `/api/health` → `ok:true`, cloud ready ("In sync with Neon"), `bot:false` (still no Discord env vars). `/world` serves `world.js?v=11` and `world.css?v=4`.
+
 ### Checked
 - `npm run build` passes; `npm test` passes.
+- Login: seeded a link code on the local DB, `POST /api/link` returned 200 with a `clv_sid` cookie and `GET /api/me` returned the logged-in profile; `/auth/login` without Discord creds redirects to `/world?login=link`. OAuth itself was not tried (no Discord creds).
 - Cloud browser on `/world` (1440×900): no JS errors; stage fills 1440×838, drawer starts closed, opens on Customize/Dress up, Explore closes it; screenshots in `shots/world-v11-*.png`. Draw calls ≈440, ≈13k triangles. The cloud browser runs software WebGL (~3 fps there), so smoothness on a real GPU was not measured.
 - Bot activation and OAuth login were **not** tested end to end: Render still has no Discord env vars (checked the service env list: only `PUBLIC_URL`, `SESSION_SECRET`, `DATABASE_URL` and misc settings).
 
