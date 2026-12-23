@@ -540,7 +540,7 @@ export function worldPage(d: SiteData): string {
   </aside>
 </main>
 
-<script type="module" src="/static/world.js?v=6"></script>
+<script type="module" src="/static/world.js?v=8"></script>
 </body>
 </html>`;
 }

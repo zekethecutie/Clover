@@ -17,7 +17,7 @@ Clover is a Discord economy and life game (TypeScript, discord.js v14, SQLite vi
 - Keep docs current: update `docs/09-CHANGELOG.md` and, if scope changes, `docs/04-PLAN.md`. Paste new user prompts verbatim into `docs/02-PROMPTS.md`.
 - Reply to the user in simple English (ASD-STE100 style), short: what changed, what you checked, what you could not check.
 - Do not overwrite `src/commands/games.ts` (trivia/fish/quest). Duel/rizz live in `src/commands/duels.ts`.
-- Bump `?v=` in `src/web/pages.ts` when changing `public/*.css` or `public/world.js` (currently `world.js?v=6`, `site.css?v=3`, `world.css?v=3`).
+- Bump `?v=` in `src/web/pages.ts` when changing `public/*.css` or `public/world.js` (currently `world.js?v=8`, `site.css?v=3`, `world.css?v=3`).
 - Do not use emoji in canvas-rendered labels (Poppins has no emoji glyphs).
 - Cultural fashion pieces must be respectful, named "inspired", and unisex like everything else.
 

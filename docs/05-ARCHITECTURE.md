@@ -94,16 +94,16 @@ Auth (`src/web/auth.ts`): cookie `clv_sid`, session token hashed (scrypt/sha) in
 
 Single ES module, no bundler. Sections:
 1. State + helpers (`api`, `toast`, `currentLook`, `esc`).
-2. Three.js setup: renderer (shadows PCFSoft), scene + fog, perspective camera, hemisphere + sun + fill light, gradient sky dome.
+2. Three.js setup: renderer (shadows PCFSoft, Neutral tone mapping), scene + fog, perspective camera, hemisphere + sun + fill light, gradient sky dome with sun glow and drifting clouds, and a sky environment map (`PMREMGenerator`) for reflections.
 3. City builder: ground, roads with dashes + crosswalks, plaza disc + tiles + fountain with clover statue, 10 sign-textured shops, City Hall + clock tower, 8 outer houses, mansion, trees, lamps, benches, flowers, 26 aero bubbles, 22 clover pickups. Colliders list for buildings/trees/lamps/benches + fountain + pond.
-4. Canvas-textured **signs** via `makeSignTexture()` (Silkscreen text, windows, awning, door) and **2D faces** via `faceTexture(shape)` (sleepy, smile, star, wink, shy, smug) drawn on a transparent 512×420 canvas, mapped onto a plane in front of the low-poly head (`MeshBasicMaterial`, `depthWrite:false`).
-5. `buildCatModel(look)`: procedural low-poly cat (icosahedron head, cone ears, cylinder body/limbs, shoes, outfits, hair shapes, hats, headphones, accessories, back items). Returns group with `userData.body` + `userData.head` for walk bob.
-6. Room: `buildRoomShell(theme)` (checker floor, walls, window with skyline, poster, pendant lamp), `buildRoomFurniture()` (all 18 furniture spots + default sofa/kitchen for tier ≥ 5), `refreshRoom()`, point light `roomLight`.
-7. Game loop `tick()`: bubbles, pickup spin, movement (WASD/arrows/dpad, room bounds vs city colliders), cat facing + walk bob, pickup collection (local counter + respawn 26s), camera follow/orbit/zoom, render.
+4. Canvas-textured **signs** via `makeSignTexture()` (Silkscreen text, windows, awning, door) and **2D faces** via `faceTexture(shape)` (sleepy, smile, star, wink, shy, smug — with eye glints, pink nose and ω mouth) drawn on a transparent 512×420 canvas, mapped onto a plane in front of the low-poly head (`MeshBasicMaterial`, `depthWrite:false`).
+5. `buildCatModel(look)`: procedural low-poly Toro-style cat (big icosahedron head, cheek fluff, cone ears, thin whiskers, egg-shaped body with belly patch, pivoted arms/legs, wagging tail, shoes, outfits, hair shapes, hats, headphones, accessories, back items, soft contact shadow). Returns group with `userData.body`, `userData.head` and `userData.limbs` (`arms`, `legs`, `tail`) for walk/idle animation (`animateCatLimbs`).
+6. Room: `buildRoomShell(theme)` (checker floor, walls, window with sky and clouds, poster, pendant lamp, round rug, baseboards), `buildRoomFurniture()` (all 18 furniture spots + default sofa/kitchen for tier ≥ 5), `refreshRoom()`, point light `roomLight`.
+7. Game loop `tick()`: bubbles, drifting clouds, fountain spouts, canal shimmer, pickup spin/pulse, sparkle particles (`burstSparkles` on pickup), movement (WASD/arrows/dpad, room bounds vs city colliders), cat facing + walk bob + limb swing, pickup collection (local counter + respawn 26s), camera follow/orbit/zoom, render.
 8. Side panel renderers: `explorePanel`, `dressPanel`, `roomPanel`, `shopPanel`, `loginCard`; event delegation `bindSideEvents`; actions (`doLink`, `setFur`, `setEquip`, `buy`, `setTheme`, `toggleFurn`, `saveRoomName`, `upgradeOffice`, `logout`) call the API and re-render.
 9. Boot: fetch catalog + `/api/me`, wait for fonts (`document.fonts.load`), build, resize observer, URL params (`welcome`, `login=link|error`), OSD clock, hide loader.
 
-URL params: `/world?welcome=1`, `/world?login=link|error`. Assets: `/static/art/*.png`, `/static/world.js?v=6`, `/static/world.css?v=3`, `/static/site.css?v=3`. **Bump `?v=` in `pages.ts` when editing css/js so browsers reload them.**
+URL params: `/world?welcome=1`, `/world?login=link|error`. Assets: `/static/art/*.png`, `/static/world.js?v=8`, `/static/world.css?v=3`, `/static/site.css?v=3`. **Bump `?v=` in `pages.ts` when editing css/js so browsers reload them.**
 
 ## Renderer (`src/lib/lowpoly.ts`) notes
 

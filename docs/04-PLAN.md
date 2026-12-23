@@ -21,9 +21,11 @@ Version `2.0.0` — "Clover World" phase. The bot, the renderer, the website and
 - [x] Website API (`/api/world/catalog`, `/api/me`, `/api/link`, `/api/logout`, `/api/avatar`, `/api/office`, `/api/office/upgrade`, `/api/shop/buy`, `/auth/login`, `/auth/callback`).
 - [x] Build scripts for art (`npm run art`) and assets (`npm run assets`, now includes Silkscreen, DotGothic16 and Three.js vendor files).
 - [x] Docs folder, `CLAUDE.md`, README, `.env.example`, `render.yaml` updated for new env vars.
+- [x] Heist settlement fix (single-shot settle, only loot is new Clover, original `ends_at` kept) pushed and live on Render (2026-12-23).
+- [x] 3D look upgrade (2026-12-23): Neutral tone mapping + sky environment map, sun glow, drifting clouds, better ground colours, animated fountain/canal, heart-shaped clover pickups with glow and sparkle burst, upgraded Toro cat model (bigger head, cheek fluff, pink nose, eye glints, whiskers, belly patch, stubby arms, wagging tail, contact shadow, animated limbs), room window sky/clouds, rug and baseboards, closer camera.
 
 ### Known gaps / next (in priority order)
-1. **Deployment secrets not set yet by the user**: `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `SESSION_SECRET`, `PUBLIC_URL` on Render; OAuth redirect URL `${PUBLIC_URL}/auth/callback`. The user must add these in Render or `.env`; tokens shared in earlier screenshots should be reset.
+1. **Discord credentials still not set**: `SESSION_SECRET` and `PUBLIC_URL` are set on Render now; `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` are still empty. Reset the bot token shared in chat/screenshots, then add these three in Render → clover → Environment (or save them as project secrets) and add the OAuth redirect `${PUBLIC_URL}/auth/callback` in the Discord Developer Portal → OAuth2.
 2. **Live Discord test not run** (no bot token in the dev VM): `look`/`office`/`duel`/`rizz`/`family` were verified by payload/renders/offline smoke test, not inside a real Discord client. Next: invite the bot, run `/start`, `look`, click buttons, `duel`, `rizz`, `office upgrade`, `family`.
 3. **World co-op / multiplayer**: the city is single-player. A later step could show other players' cats (WebSocket or polling `/api/public/cats`), plaza emotes, house visits.
 4. **Clover pickups should maybe pay coins**: decide with the user; if yes add `POST /api/world/pickup` with rate limit and credit `wallet`, log transaction `city_pickup`.

@@ -7,4 +7,5 @@ dist/
 *.db-wal
 *.db-shm
 logs/
+shots/
 .DS_Store

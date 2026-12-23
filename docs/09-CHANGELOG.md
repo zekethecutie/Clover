@@ -2,6 +2,23 @@
 
 Newest at the top. One entry per session or meaningful change: what was done, what was checked, what remains.
 
+## 2026-12-23 — 3D look upgrade, heist fix pushed and deployed
+
+### Changed
+- **Heist fix pushed and live:** commit `e7d3a2e` on `freebuff/132bdd9c4fe8c7e7989da4a2`; Render service `clover` (`srv-dcl4qhnavr4c73ehtdf0`) deployed it (deploy `dep-dclkjkhbfp9c739moh7g`, status `live`).
+- **Render env:** `PUBLIC_URL` set to `https://clover-5s2o.onrender.com` and a Render-generated `SESSION_SECRET` added. `DISCORD_TOKEN`, `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` are still empty. Secrets pasted in chat/screenshots were not used: save them in Freebuff → Settings → Project settings → Secrets (or Render → clover → Environment) and reset the leaked bot token first.
+- **Clover World 3D graphics** (`public/world.js`, now `world.js?v=8`):
+  - Neutral tone mapping and a procedural sky environment map for glossy glass, water and aero gear. Deeper sky gradient, sun glow sprite, 12 drifting cloud sprites, retuned lights and fog.
+  - Richer ground colours; animated fountain spouts and canal shimmer. Clover pickups have heart-shaped lobes, a glow halo and pulse, and a sparkle burst when collected.
+  - **Toro cat model:** bigger round head, cheek fluff, pink nose, eye glints and ω mouth on the 2D face, thin whiskers, egg-shaped body with belly patch, stubby arms with paws, two-segment wagging tail and a soft contact shadow. Arms, legs and tail swing while walking and idle.
+  - **Room:** window shows a gradient sky with clouds; round rug with ring and baseboards added.
+  - Default camera distance 9.2 → 7.6, dress-up zoom 6.4 → 5.4, so the cat fills more of the view.
+
+### Checked
+- `npm run build` passes; `npm test` passes.
+- Local site on port 3000: `/` and `/world` return 200; walked the city and the room in the cloud browser (preview tab, 1280×800) with no JS errors. Screenshots saved in `shots/` (not committed).
+- Render `/api/health` returned 200: `ok:true`, `cloud.ready:true` ("In sync with Neon"), `bot:false` (no Discord credentials).
+
 ## 2026-12-22 — Heist settlement fix
 
 ### Changed

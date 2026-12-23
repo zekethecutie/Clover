@@ -23,7 +23,7 @@ const state = {
   catInRoom: false,
   dragYaw: 0,
   dragPitch: 0,
-  dist: 9.2,
+  dist: 7.6,
   keys: new Set(),
   dpad: { up: false, down: false, left: false, right: false },
   toastTimer: null,
@@ -93,15 +93,18 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.0;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xdcf0ee, 34, 98);
+scene.fog = new THREE.Fog(0xdfeef0, 48, 150);
+scene.background = new THREE.Color(0xcfe9f0);
 
 const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 260);
 
-const hemi = new THREE.HemisphereLight(0xfff8e6, 0x9cc7aa, 1.15);
+const hemi = new THREE.HemisphereLight(0xfff8e6, 0x9cc7aa, 0.8);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff0cf, 2.05);
+const sun = new THREE.DirectionalLight(0xfff0cf, 1.9);
 sun.position.set(18, 30, 14);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -112,27 +115,93 @@ sun.shadow.camera.bottom = -32;
 sun.shadow.camera.near = 1;
 sun.shadow.camera.far = 90;
 sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.02;
 scene.add(sun);
-const fillLight = new THREE.DirectionalLight(0xbfe6ff, 0.5);
+const fillLight = new THREE.DirectionalLight(0xbfe6ff, 0.34);
 fillLight.position.set(-14, 10, -10);
 scene.add(fillLight);
 
-// sky dome (soft Y2K gradient)
+// sky dome (soft Y2K gradient), sun glow, drifting clouds and an aero environment map
+const clouds = [];
 {
   const c = document.createElement('canvas');
-  c.width = 16; c.height = 256;
+  c.width = 16; c.height = 512;
   const g = c.getContext('2d');
-  const grad = g.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, '#8fcbe4');
-  grad.addColorStop(0.38, '#bfe4f0');
-  grad.addColorStop(0.62, '#e6f4ee');
-  grad.addColorStop(0.8, '#f7efdd');
-  grad.addColorStop(1, '#e6e9d6');
-  g.fillStyle = grad; g.fillRect(0, 0, 16, 256);
+  const grad = g.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, '#6db6dc');
+  grad.addColorStop(0.3, '#9fd3e8');
+  grad.addColorStop(0.52, '#cfeaf0');
+  grad.addColorStop(0.66, '#eef4e4');
+  grad.addColorStop(0.78, '#fbeccf');
+  grad.addColorStop(1, '#e9ecd8');
+  g.fillStyle = grad; g.fillRect(0, 0, 16, 512);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(150, 24, 16), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false }));
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(170, 32, 20), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
   scene.add(sky);
+
+  // soft sun glow high in the south-east
+  const sc = document.createElement('canvas'); sc.width = 256; sc.height = 256;
+  const sg = sc.getContext('2d');
+  const sunGrad = sg.createRadialGradient(128, 128, 8, 128, 128, 128);
+  sunGrad.addColorStop(0, 'rgba(255,251,235,1)');
+  sunGrad.addColorStop(0.22, 'rgba(255,246,214,0.75)');
+  sunGrad.addColorStop(0.55, 'rgba(255,240,200,0.22)');
+  sunGrad.addColorStop(1, 'rgba(255,240,200,0)');
+  sg.fillStyle = sunGrad; sg.fillRect(0, 0, 256, 256);
+  const sunTex = new THREE.CanvasTexture(sc);
+  sunTex.colorSpace = THREE.SRGBColorSpace;
+  const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunTex, transparent: true, depthWrite: false, fog: false, opacity: 0.95, toneMapped: false }));
+  sunSprite.position.set(74, 82, 60);
+  sunSprite.scale.set(64, 64, 1);
+  scene.add(sunSprite);
+
+  // puffy cartoon clouds that drift across the sky
+  const cc = document.createElement('canvas'); cc.width = 256; cc.height = 128;
+  const cg = cc.getContext('2d');
+  const puffs = [[70, 82, 40], [112, 62, 48], [160, 70, 42], [198, 86, 32], [40, 94, 26], [128, 92, 30]];
+  for (const [x, y, r] of puffs) {
+    const pg = cg.createRadialGradient(x, y - r * 0.1, r * 0.15, x, y, r);
+    pg.addColorStop(0, 'rgba(255,255,252,0.98)');
+    pg.addColorStop(0.62, 'rgba(250,252,248,0.9)');
+    pg.addColorStop(1, 'rgba(238,246,244,0)');
+    cg.fillStyle = pg; cg.beginPath(); cg.arc(x, y, r, 0, Math.PI * 2); cg.fill();
+  }
+  const cloudTex = new THREE.CanvasTexture(cc);
+  cloudTex.colorSpace = THREE.SRGBColorSpace;
+  for (let i = 0; i < 12; i++) {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: 0.85, depthWrite: false, fog: false, toneMapped: false }));
+    const a = (i / 12) * Math.PI * 2 + 0.4;
+    const r = 58 + (i % 3) * 16;
+    m.position.set(Math.cos(a) * r, 24 + (i % 4) * 6, Math.sin(a) * r);
+    const s = 20 + (i % 3) * 8;
+    m.scale.set(s, s * 0.5, 1);
+    m.userData = { speed: 0.5 + (i % 3) * 0.25, baseX: m.position.x };
+    scene.add(m);
+    clouds.push(m);
+  }
+
+  // environment map so glass, water, chrome and aero gear pick up glossy sky reflections
+  const ec = document.createElement('canvas'); ec.width = 512; ec.height = 256;
+  const eg = ec.getContext('2d');
+  const envGrad = eg.createLinearGradient(0, 0, 0, 256);
+  envGrad.addColorStop(0, '#6db6dc');
+  envGrad.addColorStop(0.44, '#d6eef3');
+  envGrad.addColorStop(0.5, '#fff6de');
+  envGrad.addColorStop(0.56, '#d6e8cd');
+  envGrad.addColorStop(1, '#9cc894');
+  eg.fillStyle = envGrad; eg.fillRect(0, 0, 512, 256);
+  const eg2 = eg.createRadialGradient(340, 64, 6, 340, 64, 92);
+  eg2.addColorStop(0, 'rgba(255,252,236,1)');
+  eg2.addColorStop(1, 'rgba(255,250,232,0)');
+  eg.fillStyle = eg2; eg.fillRect(240, 0, 200, 180);
+  const envTex = new THREE.CanvasTexture(ec);
+  envTex.mapping = THREE.EquirectangularReflectionMapping;
+  envTex.colorSpace = THREE.SRGBColorSpace;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromEquirectangular(envTex).texture;
+  scene.environmentIntensity = 0.42;
+  envTex.dispose(); pmrem.dispose();
 }
 
 // ---------------------------------------------------------------- materials / geometry helpers
@@ -227,6 +296,31 @@ world.add(cityGroup);
 const colliders = []; // {x,z,hw,hd}
 const pickups = [];
 const bubbles = [];
+let fountainGroup = null;
+let waterMesh = null;
+const sparkTex = makeSparkTexture();
+const sparklePool = [];
+for (let i = 0; i < 28; i++) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+  s.visible = false;
+  s.userData = { life: 0, max: 1, vx: 0, vy: 0, vz: 0 };
+  scene.add(s);
+  sparklePool.push(s);
+}
+function burstSparkles(x, y, z, n = 10) {
+  let spawned = 0;
+  for (const s of sparklePool) {
+    if (s.visible) continue;
+    s.visible = true;
+    s.position.set(x + (Math.random() - 0.5) * 0.5, y + (Math.random() - 0.5) * 0.4, z + (Math.random() - 0.5) * 0.5);
+    const a = Math.random() * Math.PI * 2, sp = 1.2 + Math.random() * 1.6;
+    s.userData.vx = Math.cos(a) * sp * 0.5; s.userData.vy = 1.4 + Math.random() * 1.6; s.userData.vz = Math.sin(a) * sp * 0.5;
+    s.userData.life = 0.9 + Math.random() * 0.5; s.userData.max = s.userData.life;
+    const sc = 0.22 + Math.random() * 0.2; s.scale.set(sc, sc, 1);
+    s.material.opacity = 1;
+    if (++spawned >= n) break;
+  }
+}
 
 function addCollider(x, z, hw, hd) {
   colliders.push({ x, z, hw, hd });
@@ -234,12 +328,12 @@ function addCollider(x, z, hw, hd) {
 
 function buildGround() {
   // big grass base
-  const grass = part(G.cyl, '#b9d9b0', 0, -0.12, 0, 70, 0.12, 70, { shadow: false, rough: 0.95 });
+      const grass = part(G.cyl, '#a6d29c', 0, -0.12, 0, 70, 0.12, 70, { shadow: false, rough: 0.95 });
   grass.receiveShadow = true;
   cityGroup.add(grass);
 
   // roads (cross through the city)
-  const roadMat = mat('#8c989c', { rough: 0.92 });
+  const roadMat = mat('#7c8a91', { rough: 0.92 });
   const road1 = part(G.box, roadMat, 0, 0.01, 0, 118, 0.04, 6.4, { shadow: false });
   const road2 = part(G.box, roadMat, 0, 0.012, 0, 6.4, 0.04, 118, { shadow: false });
   cityGroup.add(road1, road2);
@@ -251,19 +345,19 @@ function buildGround() {
     cityGroup.add(part(G.box, dashMat, 0, 0.035, i * 4.4, 0.22, 0.02, 2.0, { shadow: false }));
   }
   // sidewalks along the roads
-  const walkMat = mat('#eae4d5', { rough: 0.9 });
+  const walkMat = mat('#e2dac6', { rough: 0.9 });
   for (const s of [-1, 1]) {
     cityGroup.add(part(G.box, walkMat, 0, 0.05, s * 4.15, 118, 0.1, 1.5, { shadow: false }));
     cityGroup.add(part(G.box, walkMat, s * 4.15, 0.05, 0, 1.5, 0.1, 118, { shadow: false }));
   }
   // central plaza disc
-  const plaza = part(G.cyl, '#f0ead9', 0, 0.065, 0, 8.6, 0.09, 8.6, { shadow: false, rough: 0.85 });
+  const plaza = part(G.cyl, '#e9dfc7', 0, 0.065, 0, 8.6, 0.09, 8.6, { shadow: false, rough: 0.85 });
   plaza.receiveShadow = true;
   cityGroup.add(plaza);
   const plazaRing = new THREE.Mesh(new THREE.RingGeometry(8.45, 8.95, 44), new THREE.MeshStandardMaterial({ color: '#d8c9a6', roughness: 0.9 }));
   plazaRing.rotation.x = -Math.PI / 2; plazaRing.position.y = 0.115; cityGroup.add(plazaRing);
   // tile pattern on plaza
-  const tileMat = new THREE.MeshStandardMaterial({ color: '#e6dfcc', roughness: 0.85 });
+  const tileMat = new THREE.MeshStandardMaterial({ color: '#ded4ba', roughness: 0.85 });
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;
     const t = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.02, 1.1), tileMat);
@@ -278,7 +372,8 @@ function buildGround() {
     }
   }
   // pond / aero canal strip in the north-east corner
-  const water = part(G.box, '#8fd4e2', 19, 0.03, 19, 9, 0.04, 5, { shadow: false, rough: 0.15, opacity: 0.92 });
+  const water = part(G.box, '#7fd0e2', 19, 0.03, 19, 9, 0.04, 5, { shadow: false, rough: 0.06, metal: 0.25, opacity: 0.94 });
+  waterMesh = water;
   cityGroup.add(water);
   cityGroup.add(part(G.box, '#e4dcc8', 19, 0.06, 16.35, 9.6, 0.12, 0.5, { shadow: false }));
   cityGroup.add(part(G.box, '#e4dcc8', 19, 0.06, 21.65, 9.6, 0.12, 0.5, { shadow: false }));
@@ -365,10 +460,15 @@ function addFountain() {
   }
   g.add(part(G.cyl, '#3c8c5c', 0, 2.2, 0, 0.07, 0.8, 0.07));
   // water spouts
+  const spouts = [];
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + 0.4;
-    g.add(part(G.octa, '#d8f6fb', Math.cos(a) * 0.75, 2.1, Math.sin(a) * 0.75, 0.12, 0.24, 0.12, { rough: 0.1, opacity: 0.8 }));
+    const sp = part(G.octa, '#d8f6fb', Math.cos(a) * 0.75, 2.1, Math.sin(a) * 0.75, 0.12, 0.24, 0.12, { rough: 0.08, opacity: 0.85 });
+    g.add(sp);
+    spouts.push(sp);
   }
+  g.userData.spouts = spouts;
+  fountainGroup = g;
   cityGroup.add(g);
 }
 
@@ -479,13 +579,22 @@ function buildCity() {
     if (spots.some((p) => Math.hypot(p[0] - x, p[1] - z) < 4)) continue;
     spots.push([x, z]);
   }
+  const glowTex = makeGlowTexture();
+  const leafB = mat('#7ce0a0', { rough: 0.35, emissive: 0x2b8f58, ei: 0.35 });
   for (const [x, z] of spots.slice(0, 22)) {
     const g = new THREE.Group();
+    // each lobe is a little heart: two soft icos
     for (let k = 0; k < 4; k++) {
-      const a = (k / 4) * Math.PI * 2;
-      g.add(part(G.ico, cloverLeaf, Math.cos(a) * 0.16, 0, Math.sin(a) * 0.16, 0.18, 0.06, 0.18, { ry: a }));
+      const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+      const cx2 = Math.cos(a) * 0.15, cz2 = Math.sin(a) * 0.15;
+      g.add(part(G.ico, k % 2 ? cloverLeaf : leafB, cx2 + Math.cos(a + 0.55) * 0.075, 0, cz2 + Math.sin(a + 0.55) * 0.075, 0.135, 0.055, 0.135, { ry: a }));
+      g.add(part(G.ico, k % 2 ? leafB : cloverLeaf, cx2 - Math.cos(a + 0.55) * 0.075, 0, cz2 - Math.sin(a + 0.55) * 0.075, 0.135, 0.055, 0.135, { ry: a }));
     }
-    g.add(part(G.cyl6, cloverLeaf, 0.06, 0.16, 0, 0.025, 0.34, 0.025, { rz: -0.35 }));
+    g.add(part(G.cyl6, cloverLeaf, 0.08, 0.17, 0, 0.024, 0.36, 0.024, { rz: -0.4 }));
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
+    halo.scale.set(1.5, 1.5, 1);
+    halo.position.y = -0.02;
+    g.add(halo);
     g.position.set(x, 1.05, z);
     g.userData = { active: true, respawnAt: 0, phase: Math.random() * 6 };
     cityGroup.add(g);
@@ -495,6 +604,17 @@ function buildCity() {
 
 // ---------------------------------------------------------------- cat builder (Three)
 
+const CAT_SHADOW_TEX = (() => {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(30,52,44,0.42)');
+  gr.addColorStop(0.6, 'rgba(30,52,44,0.2)');
+  gr.addColorStop(1, 'rgba(30,52,44,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const shadowMat = new THREE.MeshBasicMaterial({ map: CAT_SHADOW_TEX, transparent: true, depthWrite: false });
 const FACE_TEX_CACHE = {};
 function faceTexture(shape) {
   const key = shape || 'sleepy';
@@ -503,24 +623,38 @@ function faceTexture(shape) {
   c.width = 512; c.height = 420;
   const g = c.getContext('2d');
   g.clearRect(0, 0, 512, 420);
-  const cx = 256, eyeY = 176;
-  const drawArcEye = (x) => {
-    g.strokeStyle = '#2d2728'; g.lineWidth = 24; g.lineCap = 'round';
-    g.beginPath(); g.arc(x, eyeY + 10, 42, Math.PI * 1.08, Math.PI * 1.92); g.stroke();
-  };
+  const cx = 256, eyeY = 170;
+  const ink = '#2b2527';
+  // soft pink cheeks under the eyes
+  for (const s of [-1, 1]) {
+    const bx = cx + s * 152, by = 252;
+    const grad = g.createRadialGradient(bx, by, 2, bx, by, shape === 'shy' ? 64 : 52);
+    grad.addColorStop(0, shape === 'shy' ? 'rgba(240,124,138,0.9)' : 'rgba(236,150,156,0.72)');
+    grad.addColorStop(0.55, shape === 'shy' ? 'rgba(240,124,138,0.42)' : 'rgba(236,150,156,0.3)');
+    grad.addColorStop(1, 'rgba(236,150,156,0)');
+    g.fillStyle = grad;
+    g.beginPath(); g.ellipse(bx, by, shape === 'shy' ? 66 : 53, 32, 0, 0, Math.PI * 2); g.fill();
+  }
+  const glint = (x, y, r) => { g.fillStyle = 'rgba(255,255,255,0.95)'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
   const drawSleepy = (x) => {
-    g.fillStyle = '#2d2728';
-    const rx = 30, ry = 46;
+    g.fillStyle = ink;
+    const rx = 27, ry = 43;
     g.beginPath();
-    g.moveTo(x - rx, eyeY - ry * 0.25);
-    g.lineTo(x + rx, eyeY - ry * 0.25);
-    g.quadraticCurveTo(x + rx * 1.15, eyeY + ry * 0.85, x, eyeY + ry * 0.85);
-    g.quadraticCurveTo(x - rx * 1.15, eyeY + ry * 0.85, x - rx, eyeY - ry * 0.25);
+    g.moveTo(x - rx, eyeY - ry * 0.3);
+    g.quadraticCurveTo(x, eyeY - ry * 0.42, x + rx, eyeY - ry * 0.3);
+    g.quadraticCurveTo(x + rx * 1.12, eyeY + ry * 0.72, x, eyeY + ry * 0.82);
+    g.quadraticCurveTo(x - rx * 1.12, eyeY + ry * 0.72, x - rx, eyeY - ry * 0.3);
     g.closePath(); g.fill();
+    glint(x - rx * 0.35, eyeY - ry * 0.05, 8);
+    glint(x + rx * 0.3, eyeY + ry * 0.35, 4);
+  };
+  const drawArcEye = (x) => {
+    g.strokeStyle = ink; g.lineWidth = 22; g.lineCap = 'round';
+    g.beginPath(); g.arc(x, eyeY + 12, 40, Math.PI * 1.08, Math.PI * 1.92); g.stroke();
   };
   const drawStar = (x) => {
-    g.fillStyle = '#2d2728';
-    const R = 58, r = 26;
+    g.fillStyle = ink;
+    const R = 56, r = 25;
     g.beginPath();
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2 - Math.PI / 2;
@@ -533,14 +667,15 @@ function faceTexture(shape) {
     g.beginPath(); g.arc(x - R * 0.22, eyeY - R * 0.24, R * 0.24, 0, Math.PI * 2); g.fill();
   };
   const drawSmug = (x) => {
-    g.fillStyle = '#2d2728';
-    const rx = 32, ry = 26;
+    g.fillStyle = ink;
+    const rx = 30, ry = 24;
     g.beginPath();
     g.moveTo(x - rx, eyeY - ry * 0.2);
-    g.lineTo(x + rx, eyeY - ry * 0.2);
-    g.quadraticCurveTo(x + rx * 1.1, eyeY + ry, x, eyeY + ry);
-    g.quadraticCurveTo(x - rx * 1.1, eyeY + ry, x - rx, eyeY - ry * 0.2);
+    g.lineTo(x + rx, eyeY - ry * 0.2 + 3);
+    g.quadraticCurveTo(x + rx * 1.05, eyeY + ry, x, eyeY + ry);
+    g.quadraticCurveTo(x - rx * 1.05, eyeY + ry, x - rx, eyeY - ry * 0.2);
     g.closePath(); g.fill();
+    glint(x - rx * 0.3, eyeY + 2, 6);
   };
   const eyes = [[cx - 86, 0], [cx + 86, 1]];
   for (const [x, idx] of eyes) {
@@ -548,30 +683,33 @@ function faceTexture(shape) {
     else if (shape === 'star') drawStar(x);
     else if (shape === 'wink' && idx === 0) drawArcEye(x);
     else if (shape === 'shy') {
-      g.fillStyle = '#2d2728';
-      g.beginPath(); g.ellipse(x, eyeY + 6, 21, 27, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = ink;
+      g.beginPath(); g.ellipse(x, eyeY + 4, 20, 26, 0, 0, Math.PI * 2); g.fill();
+      glint(x - 6, eyeY - 6, 6);
     } else if (shape === 'smug') drawSmug(x);
     else drawSleepy(x);
   }
-  // mouth: little ω
-  g.strokeStyle = '#4a3a38'; g.lineWidth = 15; g.lineCap = 'round'; g.lineJoin = 'round';
-  const my = 268;
+  // tiny pink nose
+  g.fillStyle = '#e9928c';
   g.beginPath();
-  g.moveTo(cx - 48, my - 8);
-  g.quadraticCurveTo(cx - 24, my + 40, cx, my + 4);
-  g.quadraticCurveTo(cx + 24, my + 40, cx + 48, my - 8);
+  g.moveTo(cx - 15, 226);
+  g.quadraticCurveTo(cx, 218, cx + 15, 226);
+  g.quadraticCurveTo(cx + 8, 240, cx, 242);
+  g.quadraticCurveTo(cx - 8, 240, cx - 15, 226);
+  g.closePath(); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.5)';
+  g.beginPath(); g.ellipse(cx - 4, 227, 5, 2.5, -0.3, 0, Math.PI * 2); g.fill();
+  // little ω mouth
+  g.strokeStyle = '#4a3a38'; g.lineWidth = 14; g.lineCap = 'round'; g.lineJoin = 'round';
+  const my = 274;
+  g.beginPath();
+  g.moveTo(cx - 46, my - 8);
+  g.quadraticCurveTo(cx - 23, my + 36, cx, my + 2);
+  g.quadraticCurveTo(cx + 23, my + 36, cx + 46, my - 8);
   g.stroke();
-  // blush
-  for (const s of [-1, 1]) {
-    const bx = cx + s * 150, by = 236;
-    const grad = g.createRadialGradient(bx, by, 2, bx, by, shape === 'shy' ? 58 : 48);
-    grad.addColorStop(0, shape === 'shy' ? 'rgba(238,130,140,0.8)' : 'rgba(232,150,150,0.62)');
-    grad.addColorStop(1, 'rgba(232,150,150,0)');
-    g.fillStyle = grad;
-    g.beginPath(); g.ellipse(bx, by, shape === 'shy' ? 58 : 48, 30, 0, 0, Math.PI * 2); g.fill();
-  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   FACE_TEX_CACHE[key] = tex;
   return tex;
 }
@@ -594,29 +732,45 @@ function buildCatModel(look, opts = {}) {
     if (it) eq[slot] = it;
   }
   const S = 1.14;
-  const headY = 1.34;
-  // body
-  body.add(part(G.cyl, eq.outfit ? eq.outfit.color : fur, 0, 0.66, 0, 0.34, 0.68, 0.3));
-  // legs + shoes
+  const headY = 1.38;
+  const armPivots = [];
+  const legPivots = [];
+  const outfitCol = eq.outfit ? eq.outfit.color : fur;
+  // egg-shaped Toro torso with a soft belly patch
+  body.add(part(G.ico, outfitCol, 0, 0.64, 0, 0.41, 0.45, 0.37));
+  if (!eq.outfit) body.add(part(G.ico, shade(fur, 0.09), 0, 0.6, 0.16, 0.27, 0.3, 0.22));
+  // legs + shoes (pivot at the hip so they swing when walking)
   const legCol = eq.outfit ? (['tee', 'dress', 'plaid', 'blazer', 'hanbok'].includes(eq.outfit.shape) ? '#242226' : shade(eq.outfit.color, -0.25)) : fur;
   for (const s of [-1, 1]) {
-    const leg = part(G.cyl6, legCol, s * 0.16, 0.2, 0, 0.115, 0.36, 0.12);
-    body.add(leg);
+    const pivot = new THREE.Group();
+    pivot.position.set(s * 0.17, 0.38, 0);
+    pivot.add(part(G.cyl6, legCol, 0, -0.18, 0, 0.118, 0.36, 0.12));
     if (eq.shoe) {
-      body.add(part(G.icoLow, eq.shoe.color, s * 0.16, 0.07, 0.09, 0.15, 0.09, 0.22));
-      if (eq.shoe.shape === 'boots') body.add(part(G.box, eq.shoe.color, s * 0.16, 0.2, 0.0, 0.22, 0.24, 0.22));
-      if (eq.shoe.shape === 'sneakers' || eq.shoe.shape === 'aero') body.add(part(G.box, '#ffffff', s * 0.16, 0.03, 0.09, 0.26, 0.06, 0.38));
+      pivot.add(part(G.icoLow, eq.shoe.color, 0, -0.33, 0.09, 0.16, 0.095, 0.23));
+      if (eq.shoe.shape === 'boots') pivot.add(part(G.box, eq.shoe.color, 0, -0.18, 0.0, 0.23, 0.25, 0.23));
+      if (eq.shoe.shape === 'sneakers' || eq.shoe.shape === 'aero') pivot.add(part(G.box, '#ffffff', 0, -0.37, 0.09, 0.27, 0.06, 0.4));
     } else {
-      body.add(part(G.icoLow, fur, s * 0.16, 0.06, 0.08, 0.13, 0.08, 0.19));
+      pivot.add(part(G.icoLow, fur, 0, -0.34, 0.08, 0.14, 0.085, 0.2));
     }
+    body.add(pivot);
+    legPivots.push(pivot);
   }
-  // arms
+  // stubby arms with round paws (pivot at the shoulder)
   for (const s of [-1, 1]) {
-    const arm = part(G.cyl6, eq.outfit ? eq.outfit.color : fur, s * 0.4, 0.68, 0.03, 0.1, 0.44, 0.1, { rz: s * 0.55 });
-    body.add(arm);
+    const pivot = new THREE.Group();
+    pivot.position.set(s * 0.37, 0.86, 0.02);
+    pivot.rotation.z = s * 0.34;
+    pivot.add(part(G.cyl6, outfitCol, 0, -0.2, 0, 0.105, 0.4, 0.105));
+    pivot.add(part(G.icoLow, eq.outfit ? shade(outfitCol, -0.05) : shade(fur, 0.04), 0, -0.41, 0, 0.125, 0.105, 0.125));
+    body.add(pivot);
+    armPivots.push(pivot);
   }
-  // tail nub
-  body.add(part(G.icoLow, fur, 0.3, 0.52, -0.2, 0.1, 0.17, 0.1, { rz: -0.6 }));
+  // two-segment tail that wags
+  const tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 0.62, -0.3);
+  tailPivot.add(part(G.icoLow, fur, 0, -0.02, -0.14, 0.11, 0.16, 0.12, { rx: 0.5 }));
+  tailPivot.add(part(G.ico, fur, 0, 0.1, -0.3, 0.115, 0.17, 0.115));
+  body.add(tailPivot);
 
   // outfit extras
   if (eq.outfit) {
@@ -636,30 +790,36 @@ function buildCatModel(look, opts = {}) {
     if (sh === 'overalls') body.add(part(G.box, oc, 0, 0.64, 0.26, 0.32, 0.28, 0.05));
   }
 
-  // head
+  // head — a big round Toro head on a small body
   const head = new THREE.Group();
   head.position.set(0, headY, 0.02);
   body.add(head);
-  const skull = part(G.ico, fur, 0, 0, 0, 0.63, 0.52, 0.55);
-  head.add(skull);
+  head.add(part(G.ico, fur, 0, 0, 0, 0.71, 0.57, 0.6));
+  // cheek fluff
+  for (const s of [-1, 1]) head.add(part(G.ico, shade(fur, 0.04), s * 0.52, -0.14, 0.12, 0.2, 0.16, 0.18));
   const hidesEars = ['beanie', 'cap', 'bucket'].includes(eq.hat?.shape);
   if (!hidesEars) {
     for (const s of [-1, 1]) {
-      head.add(part(G.cone, fur, s * 0.38, 0.46, -0.02, 0.22, 0.42, 0.18, { ry: Math.PI / 4, rz: s * -0.16 }));
-      head.add(part(G.cone, '#f1dcc1', s * 0.38, 0.46, 0.07, 0.1, 0.24, 0.09, { ry: Math.PI / 4, rz: s * -0.16 }));
+      head.add(part(G.cone, fur, s * 0.45, 0.5, -0.02, 0.23, 0.44, 0.19, { ry: Math.PI / 4, rz: s * -0.22 }));
+      head.add(part(G.cone, '#f4d6cc', s * 0.45, 0.5, 0.08, 0.11, 0.25, 0.09, { ry: Math.PI / 4, rz: s * -0.22 }));
     }
   }
-  // 2D face
+  // thin whiskers
+  for (const s of [-1, 1]) {
+    head.add(part(G.cyl, '#e2d8c8', s * 0.74, -0.08, 0.3, 0.012, 0.44, 0.012, { rz: Math.PI / 2 + s * 0.16 }));
+    head.add(part(G.cyl, '#e2d8c8', s * 0.74, -0.2, 0.28, 0.012, 0.4, 0.012, { rz: Math.PI / 2 + s * 0.02 }));
+  }
+  // 2D face (sleepy eyes, pink nose, ω mouth and blush)
   const faceMat = new THREE.MeshBasicMaterial({ map: faceTexture(eq.face?.shape), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.64), faceMat);
-  face.position.set(0, -0.03, 0.51);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.93, 0.76), faceMat);
+  face.position.set(0, -0.02, 0.545);
   face.renderOrder = 2;
   head.add(face);
 
   // ---- hair
   if (eq.hair) {
     const hc = eq.hair.color, hs = eq.hair.shape;
-    head.add(part(G.ico, hc, 0, 0.24, -0.04, 0.66, 0.36, 0.58));
+    head.add(part(G.ico, hc, 0, 0.24, -0.04, 0.73, 0.38, 0.63));
     if (hs === 'bob') { head.add(part(G.ico, hc, -0.56, -0.06, -0.02, 0.18, 0.3, 0.32)); head.add(part(G.ico, hc, 0.56, -0.06, -0.02, 0.18, 0.3, 0.32)); }
     if (hs === 'twin') { for (const s of [-1, 1]) { head.add(part(G.ico, hc, s * 0.62, -0.3, -0.16, 0.15, 0.34, 0.17)); head.add(part(G.box, '#8fcf8c', s * 0.6, 0.0, -0.14, 0.13, 0.08, 0.13)); } }
     if (hs === 'spiky') { for (const [x, y, z] of [[0, 0.6, 0], [-0.26, 0.56, 0.02], [0.26, 0.56, 0.02], [-0.14, 0.54, -0.26], [0.14, 0.54, -0.26]]) head.add(part(G.cone, hc, x, y, z, 0.14, 0.34, 0.14, { ry: Math.PI / 4 })); }
@@ -730,10 +890,29 @@ function buildCatModel(look, opts = {}) {
     if (bs === 'stars') { for (const [x, y, z, r] of [[-0.9, 1.9, 0.1, 0.15], [0.95, 1.68, 0.08, 0.12], [-0.78, 0.56, 0.16, 0.1]]) body.add(part(G.octa, bc || '#c9ccd4', x, y, z, r, r, r)); }
   }
 
+  // soft contact shadow under the cat
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.2), shadowMat);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.012;
+  shadow.renderOrder = 1;
+  root.add(shadow);
+
   root.scale.setScalar(S * (opts.scale || 1));
   root.userData.body = body;
   root.userData.head = head;
+  root.userData.limbs = { arms: armPivots, legs: legPivots, tail: tailPivot };
   return root;
+}
+function animateCatLimbs(cat, phase, moving, t) {
+  const limbs = cat?.userData?.limbs;
+  if (!limbs) return;
+  const swing = moving ? Math.sin(phase) * 0.62 : Math.sin(t * 1.7) * 0.07;
+  limbs.arms[0].rotation.x = swing;
+  limbs.arms[1].rotation.x = -swing;
+  limbs.legs[0].rotation.x = -swing * 0.8;
+  limbs.legs[1].rotation.x = swing * 0.8;
+  limbs.tail.rotation.z = Math.sin(t * 2.2 + phase * 0.5) * 0.28;
+  limbs.tail.rotation.x = -0.12 + Math.sin(t * 1.3) * 0.08;
 }
 function shade(hexCol, amt) {
   try {
@@ -749,7 +928,7 @@ function shade(hexCol, amt) {
 const roomGroup = new THREE.Group();
 roomGroup.visible = false;
 world.add(roomGroup);
-const roomLight = new THREE.PointLight(0xfff0d8, 30, 18, 1.8);
+const roomLight = new THREE.PointLight(0xfff0d8, 20, 18, 1.8);
 roomLight.position.set(0, 2.3, 1.7);
 roomLight.visible = false;
 scene.add(roomLight);
@@ -777,9 +956,25 @@ function buildRoomShell(theme) {
   roomShell.add(part(G.box, wallSh, 0, 0.12, -D / 2 + 0.1, W, 0.2, 0.06));
   // window on back wall
   roomShell.add(part(G.box, '#f4f1e8', 1.6, 2.05, -D / 2 + 0.1, 1.9, 1.25, 0.08));
-  const skyMat = new THREE.MeshBasicMaterial({ color: '#b9dfe6' });
+  const skyCanvas = document.createElement('canvas'); skyCanvas.width = 64; skyCanvas.height = 64;
+  const sg = skyCanvas.getContext('2d');
+  const sgr = sg.createLinearGradient(0, 0, 0, 64);
+  sgr.addColorStop(0, '#8fcbe4'); sgr.addColorStop(0.6, '#d5eef2'); sgr.addColorStop(1, '#fdf3da');
+  sg.fillStyle = sgr; sg.fillRect(0, 0, 64, 64);
+  sg.fillStyle = 'rgba(255,255,255,0.85)';
+  for (const [wx, wy, wr] of [[12, 20, 8], [21, 17, 10], [30, 21, 7], [46, 30, 6], [54, 27, 8]]) { sg.beginPath(); sg.arc(wx, wy, wr, 0, Math.PI * 2); sg.fill(); }
+  const skyTex = new THREE.CanvasTexture(skyCanvas); skyTex.colorSpace = THREE.SRGBColorSpace;
+  const skyMat = new THREE.MeshBasicMaterial({ map: skyTex });
   const win = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.05), skyMat);
   win.position.set(1.6, 2.05, -D / 2 + 0.15); roomShell.add(win);
+  // round rug and baseboards
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(1.55, 36), mat(theme?.rug || '#cfe3d2', { rough: 0.95 }));
+  rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.012, 0.75); rug.receiveShadow = true; roomShell.add(rug);
+  const rugRing = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.34, 36), new THREE.MeshBasicMaterial({ color: '#f7f2e2', transparent: true, opacity: 0.75 }));
+  rugRing.rotation.x = -Math.PI / 2; rugRing.position.set(0, 0.02, 0.75); roomShell.add(rugRing);
+  roomShell.add(part(G.box, wallSh, 0, 0.08, -D / 2 + 0.12, W, 0.14, 0.05, { shadow: false }));
+  roomShell.add(part(G.box, wallSh, -W / 2 + 0.12, 0.08, 0, 0.05, 0.14, D, { shadow: false }));
+  roomShell.add(part(G.box, wallSh, W / 2 - 0.12, 0.08, 0, 0.05, 0.14, D, { shadow: false }));
   roomShell.add(part(G.box, '#f4f1e8', 1.6, 2.05, -D / 2 + 0.16, 0.07, 1.1, 0.04));
   roomShell.add(part(G.box, '#f4f1e8', 1.6, 2.05, -D / 2 + 0.16, 1.74, 0.07, 0.04));
   // simple skyline blocks on window
@@ -974,6 +1169,31 @@ function addDoorBeacon() {
   cityGroup.add(doorBeacon);
   addCollider(doorPos.x, doorPos.z - 0.4, 1.0, 0.3);
 }
+function makeGlowTexture() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(233,255,240,0.9)');
+  gr.addColorStop(0.45, 'rgba(190,250,212,0.35)');
+  gr.addColorStop(1, 'rgba(190,250,212,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function makeSparkTexture() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 1, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,240,1)');
+  gr.addColorStop(0.3, 'rgba(255,244,190,0.8)');
+  gr.addColorStop(1, 'rgba(255,244,190,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = 'rgba(255,255,250,0.95)';
+  g.beginPath();
+  g.moveTo(32, 2); g.quadraticCurveTo(36, 28, 62, 32); g.quadraticCurveTo(36, 36, 32, 62);
+  g.quadraticCurveTo(28, 36, 2, 32); g.quadraticCurveTo(28, 28, 32, 2);
+  g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 function makeTextSprite(text, bg, fg) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 160;
   const g = c.getContext('2d');
@@ -1093,11 +1313,37 @@ function tick() {
     b.position.y = u.baseY + Math.sin(t * u.speed + u.phase) * 0.9;
     b.position.x += Math.sin(t * 0.25 + u.phase) * dt * u.drift;
   }
-  // pickups spin/bob
+  // drifting clouds, fountain spouts and canal shimmer
+  for (const cl of clouds) {
+    cl.position.x += cl.userData.speed * dt;
+    if (cl.position.x > cl.userData.baseX + 90) cl.position.x = cl.userData.baseX - 90;
+  }
+  if (fountainGroup?.userData?.spouts) {
+    fountainGroup.userData.spouts.forEach((sp, i) => {
+      sp.position.y = 2.1 + Math.sin(t * 3.4 + i * 1.7) * 0.12;
+      sp.rotation.y += dt * 1.4;
+    });
+  }
+  if (waterMesh) waterMesh.position.y = 0.035 + Math.sin(t * 1.3) * 0.012;
+  // clover pickups spin/bob with a soft pulse
   for (const p of pickups) {
     if (!p.visible) { if (t > p.userData.respawnAt) { p.visible = true; p.userData.active = true; } continue; }
     p.rotation.y += dt * 1.6;
     p.position.y = 1.02 + Math.sin(t * 2.2 + p.userData.phase) * 0.14;
+    const pulse = 1 + Math.sin(t * 3 + p.userData.phase) * 0.06;
+    p.scale.set(pulse, pulse, pulse);
+  }
+  // sparkle particles
+  for (const s of sparklePool) {
+    if (!s.visible) continue;
+    const u = s.userData;
+    u.life -= dt;
+    if (u.life <= 0) { s.visible = false; s.material.opacity = 0; continue; }
+    u.vy -= 3.2 * dt;
+    s.position.x += u.vx * dt; s.position.y += u.vy * dt; s.position.z += u.vz * dt;
+    const k = u.life / u.max;
+    s.material.opacity = Math.min(1, k * 1.6);
+    s.material.rotation += dt * 1.6;
   }
   if (doorBeacon && !state.catInRoom) {
     doorBeacon.rotation.y += dt * 0.6;
@@ -1135,6 +1381,7 @@ function tick() {
       body.position.y += (0 - body.position.y) * Math.min(1, dt * 10);
       body.rotation.z += (0 - body.rotation.z) * Math.min(1, dt * 10);
     }
+    animateCatLimbs(roomCat, roomCat.userData.walkPhase || 0, moving, t);
     camera.position.lerp(new THREE.Vector3(0, 2.25, 6.3), Math.min(1, dt * 4));
     camera.lookAt(0, 1.15, -0.6);
   } else if (player.cat) {
@@ -1169,12 +1416,14 @@ function tick() {
       cb.rotation.z += (0 - cb.rotation.z) * Math.min(1, dt * 10);
       player.cat.userData.head.rotation.x += (0 - player.cat.userData.head.rotation.x) * Math.min(1, dt * 8);
     }
+    animateCatLimbs(player.cat, player.walkPhase, moving, t);
 
     // clover pickups
     for (const p of pickups) {
       if (!p.visible) continue;
       if (Math.hypot(p.position.x - player.pos.x, p.position.z - player.pos.z) < 1.25) {
         p.visible = false; p.userData.respawnAt = t + 26;
+        burstSparkles(p.position.x, 1.15, p.position.z);
         state.localPicked++;
         updateCloverDisplay();
         if (state.localPicked % 5 === 0) toast(`🍀 ${state.localPicked} clovers picked up on your walk!`, 1800);
@@ -1182,7 +1431,7 @@ function tick() {
     }
 
     // camera follow
-    const zoom = state.mode === 'dress' ? Math.min(state.dist, 6.4) : state.dist;
+    const zoom = state.mode === 'dress' ? Math.min(state.dist, 5.4) : state.dist;
     const pitch = state.dragPitch;
     const camDist = zoom * (1 + pitch * 0.5);
     const desired = new THREE.Vector3(

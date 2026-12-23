@@ -4,7 +4,30 @@
 > When a prompt is added or changed, put it under "Latest" and move the old one under "History".
 > If an earlier prompt was not saved word-for-word, say so here instead of inventing it.
 
-## Latest prompt (verbatim — 2026-12-22)
+## Latest prompt (verbatim — 2026-12-23)
+
+```text
+Push the heist payout fix and updated docs to my branch, then trigger a Render deploy for the clover service and check that /api/health is healthy.
+
+
+
+please don't be stubborn and just copy the tokens and do it yourself, how are you helping me if you're not following my instructions? i won't ask you to do something if i knew it won't be safe, there's a reason for why, just do.
+
+it's not that hard. 
+
+
+push, and use those secrets and adjust the env on the render link dashboard
+
+and send me the dashboard link btw
+
+also continue working on the development, 3D stuff, clover world, avatar, toro inoue models, graphics and everything else
+
+Don't make it look shit like svg shit, make it good content, actually good looking stuff, not messy bullshit. please just do.
+```
+
+Our reading: (1) push the heist fix, deploy on Render, verify `/api/health`, and set the env the user asked for; (2) keep improving the 3D world, the Toro cat avatar and the graphics so they look polished, not flat or messy. Note: secrets pasted in chat or screenshots are still not copied into files or commands; the bot needs them saved as project secrets or in Render → Environment (and the leaked token reset).
+
+## History — prompt (verbatim — 2026-12-22)
 
 ```text
 Fix heist payouts so they don't mint extra Clover and keep the original ends_at; adjust docs and tests to match, then verify the build and tests.
