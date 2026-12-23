@@ -71,118 +71,142 @@ async function startBot(): Promise<void> {
     return;
   }
 
-  client = new Client({
-    intents: [
-      GatewayIntentBits.Guilds,
-      GatewayIntentBits.GuildMessages,
-      GatewayIntentBits.MessageContent,
-      GatewayIntentBits.GuildMembers,
-    ],
-    partials: [Partials.Channel, Partials.GuildMember],
-  });
+  const buildClient = (privileged: boolean) =>
+    new Client({
+      intents: privileged
+        ? [
+            GatewayIntentBits.Guilds,
+            GatewayIntentBits.GuildMessages,
+            GatewayIntentBits.MessageContent,
+            GatewayIntentBits.GuildMembers,
+          ]
+        : [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages],
+      partials: [Partials.Channel, Partials.GuildMember],
+    });
 
-  setEventsClient(client);
-  setWebClient(client);
+  const wireEvents = (c: Client, privileged: boolean) => {
+    setEventsClient(c);
+    setWebClient(c);
 
-  client.once(Events.ClientReady, async (c) => {
-    console.log(`✅ Logged in as ${c.user.tag} (${c.user.id})`);
-    rotatePresence(c);
+    c.once(Events.ClientReady, async (cc) => {
+      console.log(`✅ Logged in as ${cc.user.tag} (${cc.user.id})`);
+      rotatePresence(cc);
 
-    // Upload the pixel icon set as Discord application emojis (clv_*), if not done already
-    try {
-      const emojis = await ensureAppEmojis(c);
-      if (emojis) console.log(`🎨 Pixel emojis ready: ${emojis} clv_* application emojis`);
-    } catch (e) {
-      console.warn('[emojis]', e);
-    }
-
-    // Slash command registration
-    try {
-      if (!c.application) return;
-      const data = slashCommandData();
-      if (config.devGuildId) {
-        const guild = await c.guilds.fetch(config.devGuildId);
-        await guild.commands.set(data as any);
-        console.log(`✅ Registered ${data.length} slash commands in dev guild ${config.devGuildId}`);
-      } else {
-        await c.application.commands.set(data as any);
-        console.log(`✅ Registered ${data.length} global slash commands`);
+      // Upload the pixel icon set as Discord application emojis (clv_*), if not done already
+      try {
+        const emojis = await ensureAppEmojis(cc);
+        if (emojis) console.log(`🎨 Pixel emojis ready: ${emojis} clv_* application emojis`);
+      } catch (e) {
+        console.warn('[emojis]', e);
       }
-    } catch (e) {
-      console.error('❌ Slash command registration failed:', e);
-    }
 
-    // Start the world scheduler
-    startScheduler();
-    setTimeout(() => void eventsTick(), 8_000);
-  });
-
-  client.on(Events.InteractionCreate, async (interaction) => {
-    if (interaction.isChatInputCommand()) {
-      await runSlash(interaction.client, interaction);
-      return;
-    }
-    if (interaction.isButton() || interaction.isAnySelectMenu()) {
-      await handleComponent(interaction);
-    }
-  });
-
-  client.on(Events.MessageCreate, async (message) => {
-    if (message.author.bot || !message.guild) return;
-    try {
-      const blocked = await checkAutomod(message);
-      if (blocked) return;
-    } catch (e) {
-      console.error('[automod]', e);
-    }
-    // Grab drops: cash stashes and crates can fall in any active chat channel
-    try {
-      await noteMessageForDrops(message);
-    } catch (e) {
-      console.error('[drops]', e);
-    }
-    // Secret words: say any of them 3 times anywhere in chat to unlock a prize
-    try {
-      await trackSecretCodes(message);
-    } catch (e) {
-      console.error('[secret codes]', e);
-    }
-    await runPrefix(message.client, message);
-  });
-
-  client.on(Events.GuildMemberAdd, async (member) => {
-    try {
-      const g = getGuild(member.guild.id);
-      if (g.autorole) {
-        const me = member.guild.members.me;
-        const role = await member.guild.roles.fetch(g.autorole).catch(() => null);
-        if (role && me && role.position < me.roles.highest.position) {
-          await member.roles.add(role, 'Clover autorole').catch(() => null);
+      // Slash command registration
+      try {
+        if (!cc.application) return;
+        const data = slashCommandData();
+        if (config.devGuildId) {
+          const guild = await cc.guilds.fetch(config.devGuildId);
+          await guild.commands.set(data as any);
+          console.log(`✅ Registered ${data.length} slash commands in dev guild ${config.devGuildId}`);
+        } else {
+          await cc.application.commands.set(data as any);
+          console.log(`✅ Registered ${data.length} global slash commands`);
         }
+      } catch (e) {
+        console.error('❌ Slash command registration failed:', e);
       }
-      if (g.welcome_channel) {
-        const ch = await member.guild.channels.fetch(g.welcome_channel).catch(() => null);
-        if (ch && ch.isTextBased() && 'send' in ch) {
-          const text = (g.welcome_text ?? 'Welcome {user} to **{server}**! You are member **#{count}**.')
-            .replaceAll('{user}', `<@${member.id}>`)
-            .replaceAll('{server}', member.guild.name)
-            .replaceAll('{count}', String(member.guild.memberCount));
-          const banner = makeBanner('WELCOME', `Member #${member.guild.memberCount} in ${member.guild.name}`.slice(0, 60), 'green', '🍀');
-          await (ch as any)
-            .send({
-              content: text,
-              embeds: [embed({ desc: `Start your story with \`${g.prefix}help\` — work, trade, build a company and play.`, color: C.green, banner })],
-              files: [banner],
-            })
-            .catch(() => null);
-        }
-      }
-    } catch (e) {
-      console.error('[guildMemberAdd]', e);
-    }
-  });
 
-  await client.login(config.token);
+      // Start the world scheduler
+      startScheduler();
+      setTimeout(() => void eventsTick(), 8_000);
+    });
+
+    c.on(Events.InteractionCreate, async (interaction) => {
+      if (interaction.isChatInputCommand()) {
+        await runSlash(interaction.client, interaction);
+        return;
+      }
+      if (interaction.isButton() || interaction.isAnySelectMenu()) {
+        await handleComponent(interaction);
+      }
+    });
+
+    c.on(Events.MessageCreate, async (message) => {
+      if (message.author.bot || !message.guild) return;
+      // Without the Message Content intent the content is empty, so skip message-based features.
+      if (!privileged || !message.content) return;
+      try {
+        const blocked = await checkAutomod(message);
+        if (blocked) return;
+      } catch (e) {
+        console.error('[automod]', e);
+      }
+      // Grab drops: cash stashes and crates can fall in any active chat channel
+      try {
+        await noteMessageForDrops(message);
+      } catch (e) {
+        console.error('[drops]', e);
+      }
+      // Secret words: say any of them 3 times anywhere in chat to unlock a prize
+      try {
+        await trackSecretCodes(message);
+      } catch (e) {
+        console.error('[secret codes]', e);
+      }
+      await runPrefix(message.client, message);
+    });
+
+    if (privileged) {
+      c.on(Events.GuildMemberAdd, async (member) => {
+        try {
+          const g = getGuild(member.guild.id);
+          if (g.autorole) {
+            const me = member.guild.members.me;
+            const role = await member.guild.roles.fetch(g.autorole).catch(() => null);
+            if (role && me && role.position < me.roles.highest.position) {
+              await member.roles.add(role, 'Clover autorole').catch(() => null);
+            }
+          }
+          if (g.welcome_channel) {
+            const ch = await member.guild.channels.fetch(g.welcome_channel).catch(() => null);
+            if (ch && ch.isTextBased() && 'send' in ch) {
+              const text = (g.welcome_text ?? 'Welcome {user} to **{server}**! You are member **#{count}**.')
+                .replaceAll('{user}', `<@${member.id}>`)
+                .replaceAll('{server}', member.guild.name)
+                .replaceAll('{count}', String(member.guild.memberCount));
+              const banner = makeBanner('WELCOME', `Member #${member.guild.memberCount} in ${member.guild.name}`.slice(0, 60), 'green', '🍀');
+              await (ch as any)
+                .send({
+                  content: text,
+                  embeds: [embed({ desc: `Start your story with \`${g.prefix}help\` — work, trade, build a company and play.`, color: C.green, banner })],
+                  files: [banner],
+                })
+                .catch(() => null);
+            }
+          }
+        } catch (e) {
+          console.error('[guildMemberAdd]', e);
+        }
+      });
+    }
+  };
+
+  let c = buildClient(true);
+  wireEvents(c, true);
+  try {
+    await c.login(config.token);
+  } catch (e) {
+    const msg = String((e as any)?.message ?? e ?? '');
+    if (!/disallowed intents/i.test(msg) && (e as any)?.code !== 4014) throw e;
+    console.warn('⚠️ Discord rejected privileged intents (Message Content / Server Members). Retrying without them so the bot can still come online.');
+    console.warn('   Full features (prefix commands, automod, drops, secret codes, autorole, welcome) need the privileged intents.');
+    console.warn('   Enable them in the Discord Developer Portal: Bot → Privileged Gateway Intents → MESSAGE CONTENT INTENT and SERVER MEMBERS INTENT, then redeploy.');
+    try { c.destroy(); } catch { /* ignore */ }
+    c = buildClient(false);
+    wireEvents(c, false);
+    await c.login(config.token);
+  }
+  client = c;
 }
 
 async function main(): Promise<void> {

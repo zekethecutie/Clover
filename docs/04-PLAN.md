@@ -37,6 +37,62 @@ Version `2.0.0` — "Clover World" phase. The bot, the renderer, the website and
 9. **Automated tests**: add a real test runner (e.g. node:test) for systems + renderer smoke; keep offline smoke script in `scripts/` instead of ad hoc `data/`.
 10. **Docs**: keep `09-CHANGELOG.md` and `04-PLAN.md` updated every session; add screenshots to `docs/screenshots/` when a real Discord run is available.
 
+## Known issues & gaps (user-reported 2026-12-23) — document only, not yet fixed
+
+These are observed problems and requested features. They are listed so they are not forgotten. They are NOT all implemented yet.
+
+### World layout and props (bugs)
+- Park benches, ponds and trees are placed in the middle of road crossings in places; cars drive through them.
+- Some houses and shops sit in the middle of roads or overlap the ring road.
+- Colliders do not always match the visible buildings; the cat can walk through corners of buildings.
+- Trees and lamps are too close to buildings; some float or clip.
+- The outer district is sparse and empty; needs more life (shops, signs, people).
+- Crosswalks and sidewalks need consistent widths and clean joins.
+- The camera can clip into tall buildings at certain angles.
+- Full-screen gameplay: the 3D stage must fill the whole window; the customise panel is a drawer (done), but the HUD must not overlap the play area on small screens.
+
+### Cat model (Toro Inoue look)
+- Current cat reads as too fat and too large.
+- Head should be rounder and bigger relative to body; cheeks softer; ears taller with peach inner ear.
+- Eyes should be wider-set and sleepy; nose small pink; mouth small omega.
+- Arms and legs shorter; tail shorter and upright.
+- Body slimmer; less belly.
+- Fur shading should be softer (toon-ish), not flat.
+- Scale of the cat vs buildings and roads needs a pass (cat feels oversized).
+
+### Fashion and cosmetics
+- The wearable list exists (60 items) but styling is plain; needs Pinterest-level fashion references.
+- Clothes lack detail: folds, trims, patterns, layering.
+- Need more categories: glasses, ear shapes, tails, wings variants, seasonal drops.
+- Cultural pieces must stay respectful and "inspired", unisex.
+- Wardrobe UI needs preview, colour swatches, outfit saving/sharing.
+
+### Open world, story and lore
+- No story, quests or lore yet.
+- No onboarding / account creation flow on the website; guest mode only.
+- No NPCs with dialogue or quests (planned: wandering cats + shop keepers).
+- No enterable buildings with interiors (planned: cafes, shops, arcade, bank, bakery, music, oddities).
+- No currency loop in the city (clover pickups cosmetic; decide payout).
+- No digicam photo feature yet (planned: P key, framed photo, download).
+- No fast travel or map.
+
+### Discord linking and onboarding
+- Linking works via `link` code and OAuth, but onboarding is unclear.
+- Need a guided first-run: create account, name cat, pick fur, first outfit, first coins.
+- OAuth redirect must be added in the Developer Portal.
+- Smarter deep links from Discord messages to the web world.
+
+### Discord bot startup
+- Cause found: the bot requested privileged intents (Message Content, Server Members) that were not enabled in the Discord Developer Portal, so login failed with "Used disallowed intents".
+- Fix applied (2026-12-23): the bot now retries login without privileged intents and stays online; message-based features (prefix commands, automod, drops, secret codes, autorole, welcome) are limited until the intents are enabled.
+- To get full features: enable MESSAGE CONTENT INTENT and SERVER MEMBERS INTENT in the Developer Portal → Bot → Privileged Gateway Intents, then redeploy.
+- Remaining: live Discord test of all commands (no token in dev VM).
+
+### Documentation and handoff
+- Keep `docs/09-CHANGELOG.md` and `docs/04-PLAN.md` updated every session.
+- Document every new feature and gap so nothing is forgotten.
+- Handoff file must stay current for the next developer (Claude).
+
 ## How to reach each item ideally
 
 | Item | First step | Check |

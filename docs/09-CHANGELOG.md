@@ -1,4 +1,10 @@
-# 09 · Changelog / work log
+# 09 · Changelog
+
+## 2026-12-23 — Discord bot startup fix
+- Cause: the bot requested privileged intents (Message Content, Server Members) that were not enabled in the Discord Developer Portal, so `client.login` failed with "Used disallowed intents" and the bot stayed offline even though `DISCORD_TOKEN` was set.
+- Fix: `src/index.ts` now tries login with the full intent set and, on a disallowed-intents error, retries with only `Guilds` + `GuildMessages`, so the bot and the web dashboard come online. Message-based features (prefix commands, automod, drops, secret codes, autorole, welcome) are skipped while the privileged intents are off.
+- Clear log message added telling how to enable the two privileged intents for full features.
+- Docs: added a "Known issues & gaps" section to `docs/04-PLAN.md` listing world layout bugs, cat model, fashion, lore/onboarding, linking and bot items. No other code changes. / work log
 
 Newest at the top. One entry per session or meaningful change: what was done, what was checked, what remains.
 
