@@ -14,7 +14,8 @@ export function parseCookies(req: Request): Record<string, string> {
   for (const part of String(req.headers.cookie ?? '').split(';')) {
     const i = part.indexOf('=');
     if (i === -1) continue;
-    out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    const raw = part.slice(i + 1).trim();
+    try { out[part.slice(0, i).trim()] = decodeURIComponent(raw); } catch { out[part.slice(0, i).trim()] = raw; }
   }
   return out;
 }
@@ -33,13 +34,13 @@ export function createSession(userId: string): string {
 }
 
 export function setSessionCookie(res: Response, sid: string): void {
-  res.setHeader('Set-Cookie', `${COOKIE}=${sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secureFlag()}`);
+  res.append('Set-Cookie', `${COOKIE}=${sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secureFlag()}`);
 }
 
 export function clearSession(req: Request, res: Response): void {
   const sid = parseCookies(req)[COOKIE];
   if (sid) run('DELETE FROM web_sessions WHERE sid = ?', sid);
-  res.setHeader('Set-Cookie', `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag()}`);
+  res.append('Set-Cookie', `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag()}`);
 }
 
 /** Resolve the logged-in player from the session cookie. */
@@ -75,13 +76,13 @@ export function oauthAuthorizeUrl(state: string): string {
     response_type: 'code',
     scope: 'identify',
     state,
-    prompt: 'none',
+    prompt: 'consent',
   });
   return `https://discord.com/oauth2/authorize?${params.toString()}`;
 }
 
 export function setOauthState(res: Response, state: string): void {
-  res.setHeader('Set-Cookie', `${STATE_COOKIE}=${state}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${secureFlag()}`);
+  res.append('Set-Cookie', `${STATE_COOKIE}=${state}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${secureFlag()}`);
 }
 
 export function getOauthState(req: Request): string | null {
@@ -89,7 +90,7 @@ export function getOauthState(req: Request): string | null {
 }
 
 export function clearOauthState(res: Response): void {
-  res.setHeader('Set-Cookie', `${STATE_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag()}`);
+  res.append('Set-Cookie', `${STATE_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag()}`);
 }
 
 export interface DiscordMe {

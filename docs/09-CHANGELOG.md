@@ -2,6 +2,23 @@
 
 Newest at the top. One entry per session or meaningful change: what was done, what was checked, what remains.
 
+## 2026-12-23 — Bigger living city, full-screen world, Toro polish, login fix
+
+### Changed
+- **Bigger, livelier Clover World** (`public/world.js`, now `world.js?v=11`):
+  - Town grew from one plaza to a ring-road city: two main avenues, an outer ring road, sidewalks, lane dashes and crosswalks, centre plaza with compass star, and a pond block (lily pads, rocks, three bobbing ducks). Walking area radius 41 → 70.
+  - **Buildings:** 23 shops (10 inner landmarks + 8 middle-ring shops such as Ramen, Flower, Books, Vinyl, Studio, Gym) + City Hall with a clock tower whose hand turns + 8 outer towers (glass, stepped towers with beacon lights and rooftop signs, civic) + 9 houses with shutters, chimneys, porches, hedges + the Clover Hills Mansion on a grassy hill. New facade textures with window rows, lit windows, flower boxes, shop glass, awnings and sign boards; roof signs; plinths, roof lips, chrome corner fins; neon trims on Pixel Arcade, Music Box, Vinyl and towers.
+  - **Street life:** 8 pastel cars driving the avenues, cycling traffic lights at the plaza, waving flags, a bus stop, more lamps/trees (incl. pink blossom trees), flowers, bubbles and 30 clover pickups over the bigger map.
+  - **Toro cat:** larger round head (0.78 × 0.61 × 0.65), chubby cheeks, bigger ears with peach inner ear, wider-set bigger sleepy eyes, smaller pink nose, smaller ω mouth, shorter arms/legs with paws, shorter upright tail, face plane moved forward so it never clips.
+  - **Performance:** static sun shadow baked once (`shadowMap.autoUpdate = false`, 1536 map, ±36 area), lighter bubbles with shared geometry, fewer lamps/trees/flowers/dashes, pixel ratio cap 1.75. `window.__cloverWorld` debug handle for checks.
+- **Full-screen world UI** (`src/web/pages.ts`, `public/world.css?v=4`): the 3D stage now fills the whole page under the top bar; the customise panel is a slide-over drawer (opens with ☰ Customize or Dress up/Room/Shop tabs, closes with ✕, backdrop, Esc or Explore). Added a full-screen button. Removed the old 50/50 split and mobile stacked layout.
+- **Login fixes** (`src/web/auth.ts`): Discord OAuth now sends `prompt=consent` instead of `prompt=none` (no more `consent_required` failures), and cookies use `res.append` so the state cookie is cleared instead of being overwritten by the session cookie; malformed cookies no longer throw.
+
+### Checked
+- `npm run build` passes; `npm test` passes.
+- Cloud browser on `/world` (1440×900): no JS errors; stage fills 1440×838, drawer starts closed, opens on Customize/Dress up, Explore closes it; screenshots in `shots/world-v11-*.png`. Draw calls ≈440, ≈13k triangles. The cloud browser runs software WebGL (~3 fps there), so smoothness on a real GPU was not measured.
+- Bot activation and OAuth login were **not** tested end to end: Render still has no Discord env vars (checked the service env list: only `PUBLIC_URL`, `SESSION_SECRET`, `DATABASE_URL` and misc settings).
+
 ## 2026-12-23 — 3D look upgrade, heist fix pushed and deployed
 
 ### Changed

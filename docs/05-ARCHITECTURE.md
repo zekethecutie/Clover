@@ -88,7 +88,7 @@ User state worth knowing:
 | `POST /api/office/upgrade` | session | `upgradeOffice(u)`. |
 | `POST /api/shop/buy` | session | `{ key, qty }` for `item.type === 'cosmetic'` only; charges wallet, adds item. |
 
-Auth (`src/web/auth.ts`): cookie `clv_sid`, session token hashed (scrypt/sha) into `web_sessions`; OAuth state stored in a short-lived cookie. `SESSION_SECRET` signs/peppers cookies.
+Auth (`src/web/auth.ts`): cookie `clv_sid`, session token hashed (scrypt/sha) into `web_sessions`; OAuth state stored in a short-lived cookie. Cookies are added with `res.append` (never `setHeader`, which would overwrite the state cookie). The OAuth URL uses `prompt=consent`, because `prompt=none` fails with `consent_required` for first-time logins. `SESSION_SECRET` signs/peppers cookies.
 
 ## Browser world (`public/world.js`)
 
@@ -103,7 +103,7 @@ Single ES module, no bundler. Sections:
 8. Side panel renderers: `explorePanel`, `dressPanel`, `roomPanel`, `shopPanel`, `loginCard`; event delegation `bindSideEvents`; actions (`doLink`, `setFur`, `setEquip`, `buy`, `setTheme`, `toggleFurn`, `saveRoomName`, `upgradeOffice`, `logout`) call the API and re-render.
 9. Boot: fetch catalog + `/api/me`, wait for fonts (`document.fonts.load`), build, resize observer, URL params (`welcome`, `login=link|error`), OSD clock, hide loader.
 
-URL params: `/world?welcome=1`, `/world?login=link|error`. Assets: `/static/art/*.png`, `/static/world.js?v=8`, `/static/world.css?v=3`, `/static/site.css?v=3`. **Bump `?v=` in `pages.ts` when editing css/js so browsers reload them.**
+URL params: `/world?welcome=1`, `/world?login=link|error`. Assets: `/static/art/*.png`, `/static/world.js?v=11`, `/static/world.css?v=4`, `/static/site.css?v=3`. **Bump `?v=` in `pages.ts` when editing css/js so browsers reload them.**
 
 ## Renderer (`src/lib/lowpoly.ts`) notes
 

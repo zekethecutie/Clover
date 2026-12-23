@@ -28,13 +28,29 @@ body.world-body {
 .user-chip .rec-dot { width: 7px; height: 7px; box-shadow: 0 0 0 3px rgba(58, 162, 104, 0.2); background: var(--green); animation: none; }
 .user-chip.is-off .rec-dot { background: var(--ink-faint); box-shadow: 0 0 0 3px rgba(34, 48, 42, 0.1); }
 
+/* Full-screen stage: the 3D world fills the page and the customize panel is a slide-over drawer. */
 .world-shell {
-  flex: 1; min-height: 0;
-  display: grid; grid-template-columns: minmax(0, 1fr) 392px;
+  flex: 1; min-height: 0; position: relative; overflow: hidden; display: block;
 }
 
 /* ---------------------------------------------------------------- 3D stage */
-.world-stage { position: relative; overflow: hidden; background: #bfe0e8; min-height: 0; }
+.world-stage { position: absolute; inset: 0; overflow: hidden; background: #bfe0e8; min-height: 0; }
+.world-tools {
+  position: absolute; right: 14px; bottom: 52px; z-index: 7; display: flex; gap: 6px; align-items: center;
+}
+.wtool {
+  height: 40px; min-width: 40px; padding: 0 10px; border-radius: 999px; cursor: pointer;
+  font-family: var(--font-body); font-weight: 700; font-size: 0.84rem; color: var(--ink);
+  background: rgba(250, 247, 238, 0.9); border: 1px solid rgba(34, 48, 42, 0.18);
+  box-shadow: inset 0 1px 0 #fff, 0 3px 0 rgba(34, 48, 42, 0.16); backdrop-filter: blur(8px);
+}
+.wtool:hover { color: var(--green-deep); border-color: var(--green); }
+.wtool:active { transform: translateY(2px); box-shadow: inset 0 1px 0 #fff; }
+.wtool-main {
+  padding: 0 14px; color: #fff; border-color: var(--green-deep);
+  background: linear-gradient(180deg, #63c48d, #3aa268);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 3px 0 rgba(31, 107, 72, 0.5);
+}
 #worldCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
 .osd {
@@ -131,13 +147,35 @@ body.world-body {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 3px 0 rgba(130, 50, 84, 0.55);
 }
 
-/* ---------------------------------------------------------------- side panel */
-.world-side {
-  min-height: 0; background: linear-gradient(180deg, #f6f2e8, #ede7d8);
-  border-left: 1px solid rgba(34, 48, 42, 0.14);
-  box-shadow: -8px 0 24px rgba(30, 44, 38, 0.1);
-  display: flex; flex-direction: column; z-index: 10;
+/* ---------------------------------------------------------------- side panel (slide-over drawer) */
+.world-scrim {
+  position: absolute; inset: 0; z-index: 25; background: rgba(14, 30, 26, 0.32);
+  opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
 }
+.world-shell.side-open .world-scrim { opacity: 1; pointer-events: auto; }
+.world-side {
+  position: absolute; top: 0; right: 0; bottom: 0; width: min(400px, 100%);
+  background: linear-gradient(180deg, #f6f2e8, #ede7d8);
+  border-left: 1px solid rgba(34, 48, 42, 0.14);
+  box-shadow: -12px 0 32px rgba(30, 44, 38, 0.24);
+  display: flex; flex-direction: column; z-index: 30;
+  transform: translateX(103%); transition: transform 0.28s ease;
+}
+.world-shell.side-open .world-side { transform: translateX(0); }
+.side-head {
+  flex: none; display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 14px 10px 18px; border-bottom: 1px solid rgba(34, 48, 42, 0.12);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0));
+}
+.side-head-title {
+  font-family: var(--font-pixel); font-size: 0.64rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--green-deep);
+}
+.side-close {
+  width: 34px; height: 34px; border-radius: 50%; cursor: pointer; border: 1px solid rgba(34, 48, 42, 0.2);
+  background: linear-gradient(180deg, #fff, #efece2); color: var(--ink); font-size: 0.9rem; font-weight: 700;
+  box-shadow: inset 0 1px 0 #fff, 0 2px 0 rgba(34, 48, 42, 0.12);
+}
+.side-close:hover { color: #b24f77; border-color: #e77ea5; }
 .side-scroll { overflow-y: auto; padding: 18px 16px 26px; flex: 1; scrollbar-width: thin; scrollbar-color: rgba(34, 48, 42, 0.25) transparent; }
 .side-scroll::-webkit-scrollbar { width: 8px; }
 .side-scroll::-webkit-scrollbar-thumb { background: rgba(34, 48, 42, 0.22); border-radius: 8px; }
@@ -247,20 +285,18 @@ body.world-body {
 
 /* ---------------------------------------------------------------- responsive world */
 @media (max-width: 960px) {
-  body.world-body { height: auto; min-height: 100dvh; overflow: auto; }
-  .world-shell { grid-template-columns: 1fr; grid-template-rows: 56vh auto; }
-  .world-side { border-left: 0; border-top: 1px solid rgba(34, 48, 42, 0.14); box-shadow: none; }
-  .side-scroll { overflow: visible; }
-  .world-top { height: 56px; padding: 8px 12px; }
+  body.world-body { height: 100dvh; overflow: hidden; }
+  .world-top { height: 54px; padding: 8px 12px; }
   .world-top-right .btn-ghost { display: none; }
-  .dpad { bottom: 22px; left: 12px; grid-template-columns: repeat(3, 40px); grid-template-rows: repeat(3, 40px); }
-  .world-hint { top: 88px; left: 12px; font-size: 0.76rem; padding: 6px 10px; }
+  .dpad { bottom: 20px; left: 12px; grid-template-columns: repeat(3, 40px); grid-template-rows: repeat(3, 40px); }
+  .world-tools { right: 12px; bottom: 50px; }
+  .world-hint { top: 90px; left: 12px; font-size: 0.76rem; padding: 6px 10px; }
   .world-tabs { top: 42px; left: 12px; }
   .wtab { font-size: 0.78rem; padding: 7px 11px; }
   .osd-clovers { bottom: 12px; right: 12px; }
   .osd-date { left: 12px; bottom: 12px; }
   .osd-time { left: 106px; bottom: 12px; }
-  .world-toast { bottom: 96px; }
+  .world-toast { bottom: 100px; }
   .item-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
@@ -268,5 +304,5 @@ body.world-body {
   .world-tabs { gap: 2px; padding: 4px; }
   .wtab { padding: 7px 9px; font-size: 0.72rem; }
   .dpad { opacity: 0.86; }
-  .world-shell { grid-template-rows: 58vh auto; }
+  .wtool-main { padding: 0 11px; font-size: 0.78rem; }
 }

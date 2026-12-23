@@ -97,8 +97,11 @@ Room themes in `src/data/offices.ts → OFFICE_THEMES` follow the same soft pale
   - Clover Hills Mansion — cream + terracotta roof on the far hill (north-west)
 - **Props:** faceted trees (`IcosahedronGeometry`), dark green lamps with warm glowing globes, wooden benches, pastel flowers, translucent bubbles floating up, 22 spinning clover pickups.
 - **Signs:** generated canvas textures with Silkscreen text, 4+2 windows, striped awning, door — keeps the 3D scene readable at a glance without texture files.
-- **Camera:** 3/4 follow, default distance 9.2, pitch shift by drag, zoom 5–17; room camera fixed at `(0, 2.25, 6.3)`.
-- **Cat walk:** body bob `|sin(phase)| * 0.08`, slight roll, head nod; idle breathing; turns smoothly toward movement.
+- **City layout (v11):** two main avenues crossing at the plaza, an outer ring road at ±34, sidewalks, crosswalks, a north-east pond block with ducks, City Hall + clock tower to the north, shops on the inner and middle rings, glass/stepped towers beyond the ring road, houses on the outer blocks, the mansion on a hill in the south-west. Walking radius 70, ground radius 104.
+- **Street life:** 8 pastel cars on the avenues, cycling traffic lights at the plaza corners, waving flags, neon trims (pink/purple/aqua) on arcade, music box and towers, beacons on tower roofs, drifting clouds and aero bubbles.
+- **Camera:** 3/4 follow, default distance 9.0, pitch shift by drag, zoom 4.5–24; dress-up zoom 5.4; room camera fixed at `(0, 2.25, 6.3)`.
+- **Page layout:** the 3D stage fills the whole viewport under the top bar. The customise panel is a slide-over drawer on the right (400px, full width on phones) opened by the Customize button or the Dress up / Room / Shop tabs; Explore, Esc, the ✕ button or the backdrop closes it. A ⛶ button toggles browser full screen.
+- **Cat walk:** body bob `|sin(phase)| * 0.08`, slight roll, head nod; idle breathing; arms, legs and tail swing; soft blob contact shadow; the sun shadow map is baked once.
 
 ## 7. Image renderer look
 

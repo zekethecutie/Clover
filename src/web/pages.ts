@@ -487,7 +487,7 @@ export function worldPage(d: SiteData): string {
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/DMSans-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/site.css?v=3">
-  <link rel="stylesheet" href="/static/world.css?v=3">
+  <link rel="stylesheet" href="/static/world.css?v=4">
 </head>
 <body class="world-body">
 <header class="world-top">
@@ -503,7 +503,7 @@ export function worldPage(d: SiteData): string {
   </div>
 </header>
 
-<main class="world-shell">
+<main class="world-shell" id="worldShell">
   <section class="world-stage" aria-label="Clover World 3D scene">
     <canvas id="worldCanvas"></canvas>
     <div class="osd">
@@ -526,11 +526,20 @@ export function worldPage(d: SiteData): string {
       <button data-dir="right" aria-label="Walk right">▶</button>
       <button class="dpad-act" id="dpadAct" aria-label="Enter your room or go outside">E</button>
     </div>
+    <div class="world-tools">
+      <button class="wtool" id="fsBtn" type="button" aria-label="Toggle full screen" title="Full screen">⛶</button>
+      <button class="wtool wtool-main" id="sideToggle" type="button" aria-controls="worldSide" aria-expanded="false" title="Customize your cat, room and wardrobe">☰ Customize</button>
+    </div>
     <div class="world-hint" id="worldHint">Loading Clover Valley…</div>
     <div class="world-toast" id="worldToast" role="status"></div>
     <div class="world-loading" id="worldLoading"><span class="loader-cat">🐱</span><span>Loading the valley…</span></div>
   </section>
+  <div class="world-scrim" id="worldScrim" aria-hidden="true"></div>
   <aside class="world-side" id="worldSide" aria-label="Customize your cat, room and wardrobe">
+    <div class="side-head">
+      <span class="side-head-title">Customize</span>
+      <button class="side-close" id="sideClose" type="button" aria-label="Close panel">✕</button>
+    </div>
     <div class="side-scroll" id="sideContent">
       <div class="side-card">
         <h2>Clover World</h2>
@@ -540,7 +549,7 @@ export function worldPage(d: SiteData): string {
   </aside>
 </main>
 
-<script type="module" src="/static/world.js?v=8"></script>
+<script type="module" src="/static/world.js?v=11"></script>
 </body>
 </html>`;
 }

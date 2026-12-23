@@ -6,6 +6,18 @@
 
 ## Latest prompt (verbatim — 2026-12-23)
 
+Attached screenshot: a Discord profile popout for the Clover bot (Clover#5227, 1 mutual server) with an avatar of green clovers.
+
+```text
+Keep improving the Clover World 3D: add more architectural detail and variety to the buildings and streets, and push the Toro cat model closer to the original look, then check it in the browser, push and deploy.
+
+and ensure the discord bot is finally active and up, and the 3d world of clover world to be much more dynamic, spatious, and proper y2k vibes and better architecture, sizing, and views, texture,, and also properly fiz the world log in, and ensure proper full screen gameplay since its split in half rn, keep working on everything, do great
+```
+
+Our reading: (1) richer 3D city (more buildings and street detail, bigger and more varied town, moving cars, lights, flags, a pond, a clock tower) and a Toro cat closer to the original; (2) world login fixed (OAuth prompt/cookie bugs); (3) full-screen gameplay — the 3D stage fills the page and the customise panel is a slide-over drawer; (4) the Discord bot online — blocked until `DISCORD_TOKEN` / `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` are saved as project secrets or in Render → Environment (they are still empty; tokens pasted in chat are not copied).
+
+## History — prompt (verbatim — 2026-12-23)
+
 ```text
 Push the heist payout fix and updated docs to my branch, then trigger a Render deploy for the clover service and check that /api/health is healthy.
 
