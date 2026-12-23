@@ -101,16 +101,63 @@ assert(dr.claimDrop(st.getUser(A.user_id), { guildId: 'g1', channelId: 'ch3' }).
 assert(!dr.claimDrop(st.getUser(A.user_id), { guildId: 'g1', channelId: 'ch3' }).ok, 'A cannot take a second rain parcel');
 assert(dr.claimDrop(st.getUser(B.user_id), { guildId: 'g1', channelId: 'ch3' }).ok, 'rain parcel 2 claimed by B');
 
-// heist: create, join, settle
-const hst = dr.createHeist({ guildId: 'hg', channelId: 'hc', host: st.getUser(A.user_id), stake: 500, now: Date.now(), joinMs: 60_000 });
+// heist: create, join, settle — payouts mint only the loot, settle once, and keep the original ends_at
+const realRandom = Math.random;
+const hBase = Date.now();
+const aBefore = st.getUser(A.user_id).wallet, bBefore = st.getUser(B.user_id).wallet;
+const hst = dr.createHeist({ guildId: 'hg', channelId: 'hc', host: st.getUser(A.user_id), stake: 500, now: hBase, joinMs: 60_000 });
 assert(hst.ok, 'heist created: ' + (hst.error || ''));
-const jr = await dr.joinHeist(st.getUser(B.user_id), 'hg');
+const jr = await dr.joinHeist(st.getUser(B.user_id), 'hg', undefined, hBase + 1000);
 assert(jr.ok, 'join heist: ' + (jr.error || ''));
-assert(dr.activeHeist('hg').data.players.length === 2, 'heist crew has 2 players');
-await dr.processHeists(Date.now() + 120_000);
+assert(dr.activeHeist('hg', hBase + 1000).data.players.length === 2, 'heist crew has 2 players');
+const origEndsAt = dr.getHeist(hst.heist.id).endsAt;
+const settleAt = hBase + 120_000;
+Math.random = () => 0; // force success: loot = 2500 + 800 * 2 = 4100, split 2050 each
+await dr.processHeists(settleAt);
+Math.random = realRandom;
 const doneH = dr.getHeist(hst.heist.id);
-assert(doneH.data.status === 'done' && ['success', 'fail'].includes(doneH.data.result), 'heist settled: ' + doneH.data.result);
-assert(!dr.activeHeist('hg'), 'no open heist after settle');
+assert(doneH.data.status === 'done' && doneH.data.result === 'success', 'heist settled: ' + doneH.data.result);
+const hA2 = st.getUser(A.user_id).wallet, hB2 = st.getUser(B.user_id).wallet;
+assert(hA2 - aBefore === 2050 && hB2 - bBefore === 2050, 'heist pays stake back + equal loot share (net +2050 each)');
+assert((hA2 - aBefore) + (hB2 - bBefore) === 4100, 'heist mints only the loot (4100)');
+assert(doneH.endsAt === origEndsAt, 'heist keeps the original ends_at (parsed)');
+assert(db.get('SELECT ends_at FROM world_events WHERE id = ?', hst.heist.id).ends_at === origEndsAt, 'heist keeps the original ends_at (row)');
+assert(!dr.activeHeist('hg', settleAt), 'no open heist after settle');
+await dr.processHeists(settleAt + 60_000);
+assert(st.getUser(A.user_id).wallet === hA2 && st.getUser(B.user_id).wallet === hB2, 'settled heist is not paid again');
+
+// two expired heists + two overlapping settle calls: each heist pays exactly once
+const cNow = settleAt + 10 * 60_000;
+const cStart = st.getUser(A.user_id).wallet + st.getUser(B.user_id).wallet;
+const h1 = dr.createHeist({ guildId: 'hgA', channelId: 'hcA', host: st.getUser(A.user_id), stake: 500, now: cNow, joinMs: 60_000 });
+const h2 = dr.createHeist({ guildId: 'hgB', channelId: 'hcB', host: st.getUser(A.user_id), stake: 500, now: cNow, joinMs: 60_000 });
+assert(h1.ok && h2.ok, 'two heists created');
+await dr.joinHeist(st.getUser(B.user_id), 'hgA', undefined, cNow + 1000);
+await dr.joinHeist(st.getUser(B.user_id), 'hgB', undefined, cNow + 1000);
+const ends1 = dr.getHeist(h1.heist.id).endsAt, ends2 = dr.getHeist(h2.heist.id).endsAt;
+Math.random = () => 0;
+await Promise.all([dr.processHeists(cNow + 120_000), dr.processHeists(cNow + 120_000)]);
+Math.random = realRandom;
+const cEnd = st.getUser(A.user_id).wallet + st.getUser(B.user_id).wallet;
+assert(cEnd - cStart === 2 * 4100, `overlapping settles mint one loot per heist only (${cEnd - cStart})`);
+assert(dr.getHeist(h1.heist.id).endsAt === ends1 && dr.getHeist(h2.heist.id).endsAt === ends2, 'overlapping settles keep original ends_at');
+
+// three crew: the loot remainder goes to the first crew members, never extra Clover
+const tNow = cNow + 10 * 60_000;
+const wallets3 = [A, B, C].map((u) => st.getUser(u.user_id).wallet);
+const h3 = dr.createHeist({ guildId: 'hg3', channelId: 'hc3', host: st.getUser(A.user_id), stake: 500, now: tNow, joinMs: 60_000 });
+assert(h3.ok, '3-crew heist created');
+await dr.joinHeist(st.getUser(B.user_id), 'hg3', undefined, tNow + 1000);
+await dr.joinHeist(st.getUser(C.user_id), 'hg3', undefined, tNow + 1000);
+const h3End = dr.getHeist(h3.heist.id).endsAt;
+Math.random = () => 0; // loot = 2500 + 800 * 3 = 4900 -> 1634 + 1633 + 1633
+await dr.processHeists(tNow + 120_000);
+Math.random = realRandom;
+const deltas3 = [A, B, C].map((u, i) => st.getUser(u.user_id).wallet - wallets3[i]);
+assert(deltas3[0] === 1634 && deltas3[1] === 1633 && deltas3[2] === 1633, 'loot remainder shared without extra mint (net deltas): ' + deltas3.join(','));
+assert(deltas3.reduce((s, x) => s + x, 0) === 4900, 'three-crew heist mints only the loot (4900)');
+assert(dr.getHeist(h3.heist.id).endsAt === h3End, 'three-crew heist keeps the original ends_at');
+
 console.log('ok: drops, trap, rain and heist logic');
 
 // renderer smoke: every wearable shape renders without throwing

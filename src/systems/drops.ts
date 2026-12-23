@@ -807,23 +807,28 @@ export async function joinHeist(
 /** Settle finished heists. Called on every scheduler tick. */
 export async function processHeists(now = Date.now()): Promise<void> {
   const rows = all<WorldEventRow>("SELECT * FROM world_events WHERE type = 'heist' AND ends_at <= ? ORDER BY id ASC", now);
-  const open = rows.map(parseHeist).filter((h) => h.data.status === 'open');
-  for (const h of open) {
+  const candidates = rows.map(parseHeist).filter((h) => h.data.status === 'open');
+  for (const candidate of candidates) {
+    // Re-read inside the loop: another settle call may have finished this heist while we awaited a channel send.
+    const h = getHeist(candidate.id);
+    if (!h || h.data.status !== 'open' || h.endsAt > now) continue;
     const d = h.data;
     const n = d.players.length;
+    // Mark done (in memory and in the DB) before any payout or await, so a heist can never settle twice.
+    // Only the JSON data changes: the original ends_at stays as it is.
     const finish = (result: HeistData['result']): void => {
       d.status = 'done';
       d.result = result;
-      run('UPDATE world_events SET data = ?, ends_at = ? WHERE id = ?', JSON.stringify(d), Math.min(now, h.endsAt), h.id);
+      run('UPDATE world_events SET data = ? WHERE id = ?', JSON.stringify(d), h.id);
     };
     if (n < 2) {
+      finish('cancelled');
       for (const p of d.players) {
         const u = get<UserRow>('SELECT * FROM users WHERE user_id = ?', p.id);
         if (!u) continue;
         addMoney(u, p.stake, 'heist_refund', `Heist #${h.id} cancelled — not enough crew`);
         saveUser(u);
       }
-      finish('cancelled');
       await sendToChannel(d.channelId, {
         embeds: [
           embed({
@@ -838,31 +843,39 @@ export async function processHeists(now = Date.now()): Promise<void> {
     const chance = Math.min(0.88, 0.42 + Math.max(0, n - 2) * 0.11);
     const success = Math.random() < chance;
     if (success) {
+      // The loot is the only new Clover. Stakes come back from the crew pot.
+      // Split the whole loot: the remainder goes to the first crew members, so nothing extra is minted.
       const loot = rnd(2500, 6000) + 800 * n;
-      const each = Math.floor(loot / n);
+      const base = Math.floor(loot / n);
+      const remainder = loot - base * n;
+      finish('success');
       const lines: string[] = [];
-      for (const p of d.players) {
+      let paidLoot = 0;
+      d.players.forEach((p, i) => {
         const u = get<UserRow>('SELECT * FROM users WHERE user_id = ?', p.id);
-        if (!u) continue;
-        addMoney(u, each + p.stake, 'heist_win', `Heist #${h.id} payout`);
+        if (!u) return;
+        const share = base + (i < remainder ? 1 : 0);
+        const payout = p.stake + share;
+        paidLoot += share;
+        addMoney(u, payout, 'heist_win', `Heist #${h.id} payout`);
         incStat(u, 'heists_won');
         incStat(u, 'heists_joined');
         addXP(u, 120);
         saveUser(u);
-        lines.push(`<@${p.id}> +${clv(each + p.stake)}`);
-      }
-      finish('success');
+        lines.push(`<@${p.id}> +${clv(payout)}`);
+      });
       await sendToChannel(d.channelId, {
         embeds: [
           embed({
             title: '🕶️ The heist worked!',
-            desc: `*${pickLine(NARRATOR.heistWon)}*\n\nThe vault door swings open. The crew slips out with **${clv(loot)}** in loot and everyone gets their stake back.\n\n${lines.join('\n')}`,
+            desc: `*${pickLine(NARRATOR.heistWon)}*\n\nThe vault door swings open. The crew slips out with **${clv(paidLoot)}** in loot and everyone gets their stake back.\n\n${lines.join('\n')}`,
             color: C.green,
             footer: `Crew of ${n} • ${Math.round(chance * 100)}% odds`,
           }),
         ],
       });
     } else {
+      finish('fail');
       for (const p of d.players) {
         const u = get<UserRow>('SELECT * FROM users WHERE user_id = ?', p.id);
         if (!u) continue;
@@ -870,7 +883,6 @@ export async function processHeists(now = Date.now()): Promise<void> {
         incStat(u, 'heists_failed');
         saveUser(u);
       }
-      finish('fail');
       await sendToChannel(d.channelId, {
         embeds: [
           embed({

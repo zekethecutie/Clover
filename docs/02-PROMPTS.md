@@ -6,6 +6,14 @@
 
 ## Latest prompt (verbatim — 2026-12-22)
 
+```text
+Fix heist payouts so they don't mint extra Clover and keep the original ends_at; adjust docs and tests to match, then verify the build and tests.
+```
+
+Our reading: heist settlement must not create extra Clover — no double payout on repeat or overlapping settle calls, and the loot (2,500–6,000 + 800 per crew) is the only new money, split in full with the remainder to the first crew members. The heist row's original `ends_at` must stay unchanged. Docs and smoke tests must match.
+
+## History — prompt (verbatim — 2026-12-22)
+
 Attached screenshot: a SlotBot app message — "Did you see that fancy CEO drop their cash stash? Quick, use `~grab` before they notice!" with a reaction and palette of buttons. The user wrote:
 
 ```text

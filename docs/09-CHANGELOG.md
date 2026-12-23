@@ -2,6 +2,17 @@
 
 Newest at the top. One entry per session or meaningful change: what was done, what was checked, what remains.
 
+## 2026-12-22 — Heist settlement fix
+
+### Changed
+- **`processHeists`** (`src/systems/drops.ts`) now re-reads each expired heist inside the settle loop and marks it `done` (JSON data update only; the original `ends_at` is not touched) **before** any payout or channel send. A repeat or overlapping settle call skips it, so a heist can never pay twice and mint extra Clover.
+- **Success payout** pays each crew member their stake back from the pot plus an equal share of the loot; the loot remainder goes to the first crew members, so total new Clover equals the loot exactly (2,500–6,000 + 800 per crew). The result embed shows the loot actually paid out.
+- Docs updated to match (`docs/05-ARCHITECTURE.md`, `docs/02-PROMPTS.md`).
+
+### Checked
+- `scripts/smoke.mjs` heist tests now force a win and assert: stake + equal loot share paid, total minted = 4,100 (2 crew) and 4,900 (3 crew, remainder split), original `ends_at` kept (parsed value and DB row), repeat settle pays nothing, and two overlapping `processHeists` calls over two expired heists pay each heist once.
+- `npm run build` and `npm test` pass.
+
 ## 2026-12-22 — SlotBot-style grab drops, rain, heists + deploy
 
 ### Added
