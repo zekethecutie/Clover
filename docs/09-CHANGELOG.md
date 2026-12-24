@@ -1,5 +1,28 @@
 # 09 · Changelog
 
+## 2026-12-24 — Clover World v14: dense street-grid city (Tokyo / China districts), map, Toro polish
+
+### City layout (`public/city.js` NEW + `public/world.js`, now `world.js?v=17`, `city.js?v=17`, `world.css?v=5`)
+- The plaza/fountain in the middle of the road crossing is gone. The city is now a real street grid: main avenues 12 m wide at x/z = 0, side avenues 10 m wide at ±42, 5 m sidewalks on every block edge, 16 blocks (4 × 4) inside a 134 m × 134 m city with a tree belt around the edge.
+- New `public/city.js` exports `buildCityLayout(ctx)` and builds all blocks, buildings, landmarks, street props, cars, pickups and bubbles with seeded RNG only (no `Math.random` in the layout, so every reload is identical).
+- Four inner quarters: North-east civic **Marunouchi** block (City Hall with clock tower, CLOVER BANK, FLOWER, offices, courtyard), South-east **Shibuya** block (CLOVER CAFE, WARDROBE, PIXEL ARCADE, AERO COLA, MUSIC BOX, KARAOKE, PURIKURA + round silver department tower "CLOVER 109"), South-west **Chinatown** block (TEA HOUSE, DUMPLING, HERBS, JADE, LANTERN, BOOKS, SILK, MARKET + four-tier pagoda), North-west **Akihabara** block (Y2K MART, ODDITIES, TECH REPAIR, GADGET, STUDIO, CAMERA, ANIME, MANGA, PC SHOP + 22 m GAME TOWER with stacked neon signs and spinning star).
+- Outer ring: 10 mixed blocks of apartments, offices, shops and towers (CLOVER TOWER 27 m + star, PIXEL HEIGHTS, SKY OFFICES, AERO TOWER, BROADCAST, Y2K PLAZA, HARBOR HOTEL, KITA HOTEL, ...), **Clover Park** north of City Hall (pond, arched red bridge, hexagonal pavilion, cherry trees, stone lanterns, benches, 3 ducks) and the walled **Clover Hills Mansion** estate in the south-west corner.
+- Dense street detail: 94 buildings with facade-cached textures, vertical kanji signboards (DotGothic16: ラーメン, カラオケ, 電気, 珈琲, 薬, 本 ...), gold-on-red Chinese plaques, red lanterns, upturned tile eaves, noren curtains, neon front billboards, air-conditioner units, apartment balconies, vending machines, ~50 lamp posts, sidewalk trees, 36 traffic lights on all 9 intersections, crosswalks on every approach, lane dashes, manhole covers, 2 bus stops, City Hall flags.
+- `YOUR ROOM` arch moved to the City Hall sidewalk at (21.5, -8.0); the player spawns on the sidewalk in front of City Hall facing east; `E` checks the door before a walking cat so the door always works. Mochi walks at z = -7.2 so she does not pass through the arch.
+- Cars (10) loop the two lanes of the ±42 side avenues (inner lane 39.5 clockwise, outer lane 44.5 anti-clockwise) and never drive the main avenues or sidewalks.
+- NEW **minimap** canvas (`#minimap`, top-right): blocks, avenues, park + pond, 5 landmark dots, room arch, clover pickups, the 8 town cats and a rotating player arrow with "N".
+- Toro cat model: smooth-shaded sphere head (0.88 × 0.76 × 0.78), bigger jowl cheeks, smooth torso/limbs/tail/paws, resized ears, whiskers, face plane and every hat/hair/headphone piece to fit the bigger head.
+- Town cats: 8 now (Mochi, Biscuit, Soba, Pepper, Udon, Tofu, Yuzu, Mikan) with hats/headphones/accessories from the catalog, new lore lines for the districts, routed along the new sidewalks and park path.
+- Sidebar Explore copy and hint bar updated; `window.__cloverWorld.cityStats` exposes the layout stats for checks.
+
+### Checked
+- `node --check public/city.js public/world.js`, `npm run build`, `npm test` pass.
+- Cloud browser `/world` at `world.js?v=17`: zero page errors; 94 buildings, 10 cars, 38 pickups, 285 colliders, 8 NPCs, minimap rendered; 529 draw calls / 21.6k triangles.
+- Layout audit in the browser: 0 colliders on roads, 0 pickups on roads, 0 pickups inside colliders, 0 NPCs on roads, spawn point free.
+- Gameplay in the browser: teleport pickup → `localPicked: 1` + link toast; `E` near Mochi → Mochi lore toast; `E` at the arch → room enters, `E` again → back outside; `W` walks the cat; minimap arrow moves.
+- Screenshots: `shots/world-v14-spawn.png`, `world-v14-west.png`, `world-v14-east.png`, `world-v14-south.png`, `world-v14-china.png`, `world-v14-park.png`, `world-v14-room.png`.
+- Not checked: logged-in pickup in the browser, digicam download, mobile layout, real Discord client.
+
 ## 2026-12-24 — 24/7 keep-alive, accurate city layout, real city gameplay
 
 ### Deployment

@@ -487,7 +487,7 @@ export function worldPage(d: SiteData): string {
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/DMSans-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/site.css?v=3">
-  <link rel="stylesheet" href="/static/world.css?v=4">
+  <link rel="stylesheet" href="/static/world.css?v=5">
 </head>
 <body class="world-body">
 <header class="world-top">
@@ -512,6 +512,7 @@ export function worldPage(d: SiteData): string {
       <span class="osd-date" id="osdDate">12 21 2026</span>
       <span class="osd-time" id="osdTime">14:32</span>
       <span class="osd-clovers" id="osdClovers">🍀 0</span>
+      <canvas id="minimap" class="minimap" width="320" height="320" aria-label="City minimap"></canvas>
     </div>
     <div class="world-tabs" role="tablist" aria-label="World modes">
       <button class="wtab is-on" data-mode="explore" role="tab"><span>Explore</span></button>
@@ -532,7 +533,7 @@ export function worldPage(d: SiteData): string {
     </div>
     <div class="world-hint" id="worldHint">Loading Clover Valley…</div>
     <div class="world-toast" id="worldToast" role="status"></div>
-    <div class="world-loading" id="worldLoading"><span class="loader-cat">🐱</span><span>Loading the valley…</span></div>
+    <div class="world-loading" id="worldLoading"><span class="loader-cat">🐱</span><span>Loading the city…</span></div>
   </section>
   <div class="world-scrim" id="worldScrim" aria-hidden="true"></div>
   <aside class="world-side" id="worldSide" aria-label="Customize your cat, room and wardrobe">
@@ -549,7 +550,7 @@ export function worldPage(d: SiteData): string {
   </aside>
 </main>
 
-<script type="module" src="/static/world.js?v=13"></script>
+<script type="module" src="/static/world.js?v=17"></script>
 </body>
 </html>`;
 }

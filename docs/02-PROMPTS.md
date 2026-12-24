@@ -6,6 +6,19 @@
 
 ## Latest prompt (verbatim — 2026-12-24)
 
+Attached screenshots: (1) cat on the road near the crosswalk and lamp; (2) room back view of the huge cat; (3) dress-up drawer with pink space buns; (4) room front view with bubble wings; (5) 3/4 view of the old ring-road city; (6) street view with City Hall and a park/fountain in the middle of the crossing.
+
+```text
+do you think these images make sense, work on the features for it, update the models, graphics, more toro inoue, the world, sizing, the map, the freaking randomness and accuracy and so on, much more
+
+
+like  why is there a park and a fountain in the middle of the circle of the crossings of the road, make them proper, expansive full on city, base it on chinese and tokyo cities and copy them, work on it
+```
+
+Our reading: the old layout put a plaza, fountain and park in the middle of the road crossing and scattered buildings on open grass; rebuild Clover World as a real, dense, expansive street-grid city modeled on Tokyo and Chinese cities (grid avenues, blocks, dense shopfronts, vertical kanji signs, Chinatown with tile roofs and red lanterns, Shibuya / Akihabara / Marunouchi districts, park with pond in its own block, outer towers and apartments), remove the randomness so the city is deterministic and accurate, fix sizing, add a city map, improve graphics, and push the Toro Inoue cat model closer (smooth round head, jowl cheeks, more town cats with outfits).
+
+## History — prompt (verbatim — 2026-12-24)
+
 ```text
 turnr it on, 24/7 ensure it, the deployment, and also, make sure to continue working on the features, clover world realism(as in the accuracy and thecurrent bullshit gameplay since wth is that)
 ```

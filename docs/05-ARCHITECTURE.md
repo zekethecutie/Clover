@@ -45,7 +45,7 @@ Without `DISCORD_TOKEN` the bot stays offline and the website still runs (used f
 | Systems | `systems/offices.ts` (offices, equip/unequip, furniture), `systems/avatarView.ts` (`buildLookPayload`, `handleLook`), `systems/games.ts` (`stylePoints`, `runDuel`, `settleDuel`, `duelQuip`), `systems/relations.ts`, `systems/collectibles.ts`, `systems/collectValue.ts`, `systems/trading.ts`, `systems/events.ts` (auctions/drops), `systems/business.ts` (office bonus wired in), `systems/onboarding.ts` (6-card tour + starter kit incl. `fit_black`), `systems/state.ts` (users, inventory, money, stats, netWorth). |
 | Renderer | `src/lib/lowpoly.ts`: `renderCatPng`, `renderOfficePng`, `renderBattlePng`, `renderFamilyPng`, `renderCatTest`. |
 | Website server | `src/web/server.ts`, `src/web/pages.ts`, `src/web/api.ts`, `src/web/auth.ts`. |
-| Browser world | `public/world.js`, `public/world.css`, `public/site.css`, art in `public/art/`. |
+| Browser world | `public/world.js`, `public/city.js` (city layout module, v14+), `public/world.css`, `public/site.css`, art in `public/art/`. |
 | Art / asset build | `src/scripts/buildArt.ts` (`npm run art`), `src/scripts/buildAssets.ts` (`npm run assets`). |
 
 ## Database tables (SQLite)
@@ -104,7 +104,7 @@ Single ES module, no bundler. Sections:
 8. Side panel renderers: `explorePanel`, `dressPanel`, `roomPanel`, `shopPanel`, `loginCard`; event delegation `bindSideEvents`; actions (`doLink`, `setFur`, `setEquip`, `buy`, `setTheme`, `toggleFurn`, `saveRoomName`, `upgradeOffice`, `logout`) call the API and re-render.
 9. Boot: fetch catalog + `/api/me`, wait for fonts (`document.fonts.load`), build, resize observer, URL params (`welcome`, `login=link|error`), OSD clock, hide loader.
 
-URL params: `/world?welcome=1`, `/world?login=link|error`. Assets: `/static/art/*.png`, `/static/world.js?v=13`, `/static/world.css?v=4`, `/static/site.css?v=3`. **Bump `?v=` in `pages.ts` when editing css/js so browsers reload them.**
+URL params: `/world?welcome=1`, `/world?login=link|error`. Assets: `/static/art/*.png`, `/static/world.js?v=17` (imports `/static/city.js?v=17`), `/static/world.css?v=5`, `/static/site.css?v=3`. **Bump `?v=` in `pages.ts` (and the `city.js?v=` import in `world.js`) when editing css/js so browsers reload them.** The city layout is a separate ES module `public/city.js` exporting `buildCityLayout(ctx)`: it uses the helpers passed in from `world.js` (`part`, `mat`, `addBuilding`, `addTree`, `addLamp`, `addBench`, `addTrafficLight`, `addBusStop`, `addFlag`, `makeCar`, `ringPoint`, `addCollider`, `makeGlowTexture`, `doorPos`, `setWater`) and returns stats + minimap data in `window.__cloverCityStats`.
 
 ## 24/7 keep-alive
 

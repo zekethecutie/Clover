@@ -51,7 +51,7 @@ This file tells the next AI developer **how to work on Clover well**. Read `docs
 - `public/world.js` imports `three` from `/static/vendor/three/three.module.js`. Do not add npm imports without vendoring.
 - Use the `part(geo, color, x, y, z, sx, sy, sz, opts)` helper and shared geometries `G.*`; add colliders with `addCollider(x, z, hw, hd)` when a new solid object is added.
 - Keep performance: shadows only on real meshes, textures generated on small canvases, no per-frame allocations in `tick()`.
-- When editing `public/world.js` or CSS, bump `?v=` in `src/web/pages.ts` (currently `world.js?v=11`, `site.css?v=3`, `world.css?v=4`) and rebuild/restart before browser checks.
+- When editing `public/world.js`, `public/city.js` or CSS, bump `?v=` in `src/web/pages.ts` and in the `city.js?v=` import inside `world.js` (currently `world.js?v=17`, `city.js?v=17`, `site.css?v=3`, `world.css?v=5`), then rebuild/restart before browser checks.
 - The 3D stage fills the page; the customise panel is a slide-over drawer (`.world-shell.side-open`). `setMode()` opens it for dress/room/shop and closes it for explore. In the cloud browser, click via `page.evaluate(() => el.click())` — Playwright actionability checks can time out because software WebGL is slow. `window.__cloverWorld` exposes `renderer/scene/camera/state` for checks.
 - Test with the browser preview: open `/world`, check the console for `pageerror`, walk with keys, click tabs/buttons, screenshot desktop (1440×900) and narrow (~500px) views.
 - WebGL is required; if renderer construction fails, the loader shows a message.

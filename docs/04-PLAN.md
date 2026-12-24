@@ -25,6 +25,7 @@ Version `2.0.0` — "Clover World" phase. The bot, the renderer, the website and
 - [x] 3D look upgrade (2026-12-23): Neutral tone mapping + sky environment map, sun glow, drifting clouds, better ground colours, animated fountain/canal, heart-shaped clover pickups with glow and sparkle burst, upgraded Toro cat model (bigger head, cheek fluff, pink nose, eye glints, whiskers, belly patch, stubby arms, wagging tail, contact shadow, animated limbs), room window sky/clouds, rug and baseboards, closer camera.
 - [x] Bigger living city + full-screen world + login fixes (2026-12-23): ring-road city with 23 shops, 8 towers, 9 houses and the mansion on a hill; facade textures with awnings/glass/roof signs; cars, traffic lights, neon, flags, bus stop, pond with ducks; Toro face/body polish; 3D stage fills the page and the customise panel is a slide-over drawer with a full-screen button; OAuth `prompt=consent` and `res.append` cookie fixes.
 - [x] 24/7 keep-alive (2026-12-24): `.github/workflows/keepalive.yml` pings `/api/health` every 5 minutes (GitHub Actions on the public repo; schedule runs from the default branch, so it starts once merged to `main`). Render service woken via API deploy; all Discord env vars present; bot online in limited mode.
+- [x] Clover World v14 street-grid city (2026-12-24, `world.js?v=17`, new `public/city.js`, `world.css?v=5`): removed the plaza/fountain in the road crossing; 3×3 avenue grid (main 12 m at 0, side 10 m at ±42, 5 m sidewalks, 16 blocks); new `buildCityLayout()` module with seeded/ deterministic layout, 94 buildings, four inner quarters (Marunouchi City Hall block, Shibuya with CLOVER 109 tower, Chinatown with pagoda + lanterns, Akihabara with GAME TOWER) and an outer ring of towers, flats, Clover Park (pond, bridge, pavilion) and the walled Clover Hills Mansion; kanji vertical signs, plaques, billboards, vending machines, traffic lights at all 9 crossings, crosswalks, 10 cars on the ±42 side-avenue loop, minimap canvas, smooth Toro head/cheeks/body + 8 costumed town cats; door checked before NPCs.
 - [x] Clover World layout accuracy + gameplay (2026-12-24, `world.js?v=13`): City Hall forecourt with no road through it, pond park moved to the NE outer corner, houses/mansion off the ring road, trees/bus stop/arch on sensible ground, cars loop the ring road only, rotated colliders + roof heights + camera collision, cat scale 0.82 with slimmer Toro proportions, clover pickups pay 5 🍀 via `POST /api/world/pickup` (rate limited), 4 walking town cats with `E` chat, `P` digicam photo download.
 
 ### Known gaps / next (in priority order)
@@ -49,7 +50,8 @@ These are observed problems and requested features. Items marked DONE were fixed
 - DONE: colliders now use rotated footprints matching buildings/props; cat no longer walks through rotated corners.
 - DONE: lamps/trees/bus stop/sidewalks/crosswalks aligned to roads; the YOUR ROOM arch is on the forecourt and walk-through.
 - DONE: camera pulls in when a building is in the way; no more clipping inside buildings.
-- Still open: the outer district is sparse (more shops/signs/people later); HUD overlap on very small screens not audited; full-screen toggle exists.
+- DONE 2026-12-24 (v14): the plaza and fountain in the middle of the road crossing are gone; the city is a dense street grid based on Tokyo and Chinese city blocks (16 blocks, 4 themed inner quarters, outer towers/flats ring, park block, mansion estate); 94 buildings with signs, lanterns, vending machines, 36 traffic lights, crosswalks; minimap added; layout is deterministic.
+- Still open: no enterable shop interiors yet; HUD overlap on very small screens not audited; full-screen toggle exists.
 
 ### Cat model (Toro Inoue look)
 - DONE: scale 1.12 → 0.82; slimmer torso, bigger rounder head, taller ears with peach inner ear, wider-set sleepy eyes, shorter arms/legs, short upright tail; cat now fits doors and streets.
@@ -62,7 +64,8 @@ These are observed problems and requested features. Items marked DONE were fixed
 - DONE: town cats (Mochi, Biscuit, Soba, Pepper) wander the sidewalks and give 3 lore lines each with `E`.
 - DONE: clover pickups pay 5 🍀 (rate limited, linked players); guests get a link prompt.
 - DONE: digicam photo — press `P` for a framed PNG download.
-- Still open: no quests/story chain, no enterable shop interiors, no shop keepers, no map or fast travel, no website onboarding wizard beyond guest + link.
+- DONE 2026-12-24 (v14): minimap canvas in the top-right (blocks, park/pond, landmarks, arch, pickups, town cats, player arrow).
+- Still open: no quests/story chain, no enterable shop interiors, no shop keepers, no fast travel, no website onboarding wizard beyond guest + link.
 
 ### Discord linking and onboarding
 - Still open: guided first-run (name cat, pick fur, first outfit, first coins), OAuth redirect in Developer Portal, smarter deep links from Discord to `/world`.
