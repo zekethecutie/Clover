@@ -16,13 +16,15 @@ Short version: **make Clover feel like a cult-classic 2003 low-poly pet game tha
 - Not "cyberpunk neon", not "corporate SaaS", not "minimal brutalist".
 
 ## What "city" means
-- A real, explorable 3D town (Three.js) on `/world`, not just a single room:
-  - central plaza with clover fountain, benches, lamps, trees,
-  - named shops/buildings around it (Clover Cafe, Digicam, Pixel Arcade, Oddities, Wardrobe, Clover Bank, Aero Cola, Y2K Mart, Music Box, Bakery, City Hall clock tower),
-  - ring of small houses, a bay/pond, a mansion on the hill,
-  - a **YOUR ROOM** arch in front of City Hall that enters your own room interior,
-  - collectable spinning clovers that respawn.
+- A real, explorable 3D city (Three.js) on `/world`, not just a single room. Since v14 the user asked for a **proper, expansive, dense city based on Tokyo and Chinese cities** — so the central plaza/fountain in the road crossing is gone and the city is a street grid:
+  - main avenues at the centre, side avenues at ±42, 5 m sidewalks, 16 blocks, 94 buildings;
+  - four themed inner quarters: Marunouchi/City Hall, Shibuya (CLOVER 109 tower), Chinatown (pagoda, lanterns), Akihabara (GAME TOWER);
+  - outer ring of towers/flats/shops, Clover Park with pond, bridge, pavilion and ducks in its own block, walled Clover Hills Mansion in the south-west corner;
+  - a **YOUR ROOM** arch on the City Hall sidewalk that enters your own room interior;
+  - 38 spinning clovers that respawn and pay 5 🍀 to linked players, 8 walking town cats with `E` chat, digicam photo with `P`, minimap in the top-right;
+  - **deterministic** layout (seeded random only) so every load is the same city.
 - Walking with WASD / arrows / on-screen D-pad; drag to look around; wheel to zoom.
+- The user's direction for the Claude phase: **polish everything** — accuracy, density, graphics, the Toro cat, sizing, the map, gameplay and the general finish.
 
 ## What "the 3D stuff shows as images in Discord" means
 - A server-side software renderer (`src/lib/lowpoly.ts`) draws PNGs with no GPU: cat portraits, interiors, battle posters, family portraits.
@@ -42,11 +44,15 @@ Short version: **make Clover feel like a cult-classic 2003 low-poly pet game tha
 - The docs are not a sales pitch. They are a working manual: goals, prompts, understanding, plan, architecture, design tokens, how to test, how to keep going, and what is unfinished.
 - Future agents should update docs when they change code; `docs/09-CHANGELOG.md` and `docs/04-PLAN.md` must stay current.
 
+## What changed in our understanding (2026-12-24, handoff)
+- The city is a street grid modeled on Tokyo and Chinese cities, built in a separate deterministic layout module (`public/city.js`). Parks belong in their own block, never on a road crossing. Randomness in the layout is a bug; gameplay variety comes from the town cats, traffic and the player.
+- Development moves to Claude. The user wants a complete polish pass, so the open list in `04-PLAN.md` and `06-HANDOFF.md` §8 is the working agenda.
+
 ## Assumptions we made (check with the user if it matters)
 1. Discord login uses OAuth2 `identify` only (no email, no guilds) with scrypt-hashed session tokens in SQLite.
 2. Website shop sells only cosmetics and furniture (`type === 'cosmetic'`); everything else (stocks, collectibles, companies) stays in Discord to avoid duplicating game rules.
 3. Guest visitors on `/world` can walk the city and preview looks locally but cannot save until they link.
-4. Collected city clovers are cosmetic feedback (counter "picked"), not paid into the economy. If the user wants them paid, add a rate-limited API endpoint that credits the wallet.
+4. Collected city clovers pay 5 🍀 each to linked players (rate-limited `POST /api/world/pickup`; 38 pickups, respawn 26 s). Guests only see the local counter and a link prompt. Keep the payout small and rate-limited.
 5. Clover Bay/pond is decorative; no fishing there (fishing stays in Discord).
 6. Duel bets are zero-sum between players, 50–25,000 🍀 cap, free duels allowed; rizz battles are free and instant.
 7. Families are chosen names from Discord (players), not NPCs; portraits show up to 5 members.

@@ -1,5 +1,23 @@
 # 09 · Changelog
 
+## 2026-12-24 — Documentation pass and Claude handoff
+
+No code changes. The user is moving development to Claude for a complete polish pass and asked to document everything and write the handoff.
+
+### Docs
+- `docs/06-HANDOFF.md` rewritten as the complete handoff: live status (commit `a115039`, branch, PR #1, Render/Neon, keep-alive), read order, first commands, repo map, Clover World v14 facts (grid coordinates, quarters, park, mansion, door/spawn, cars, pickups, town cats, minimap, cat model, collider audit), cache-busting rule, wiring (routes, API, auth, tables, env var names), open work in priority order, checked vs not checked, traps, git notes, definition of done.
+- `docs/05-ARCHITECTURE.md`: browser-world section updated for the v14 split (`buildCity()` → `city.js`, dead `buildCityLegacy()`), smooth cat model, 8 town cats, room-door-first `interact()`, new `tick()` items, and a new "City layout module" subsection with the layout numbers and `window.__cloverCityStats` shape.
+- `docs/07-DESIGN.md`: city section updated to the v14 grid (quarters, park, mansion, street detail, 10 side-avenue cars, 8 town cats, 38 pickups, minimap, road/sidewalk/water colours).
+- `docs/03-UNDERSTANDING.md`: "city" section and clover-pickup assumption updated; added a handoff note (grid city, parks never on road crossings, deterministic layout, polish agenda).
+- `docs/02-PROMPTS.md`: added the handoff request verbatim as Latest; the v14 prompt moved to History.
+- `docs/04-PLAN.md`: added "Handoff to Claude" section at the top with the working agenda; refreshed the "Where we are" line, the park duel idea and the town-cat list.
+- `CLAUDE.md`, `docs/08-SKILLS.md`: corrected the old ring-road wording and pointed at the handoff and `city.js` rules (`rng()` only, no `Math.random`, `onAnyRoad`/`freeAt`, `addCollider`).
+
+### Checked
+- `npm run build` and `npm test` pass (no code changed since `a115039`).
+- Counts (60 wearables, 10 furs, 8 tiers, 18 furniture, 11 themes) re-checked from source; version tags, Render branch and keep-alive workflow re-read.
+- Not checked: nothing else changed; the new docs commit itself was not deployed to Render.
+
 ## 2026-12-24 — Clover World v14: dense street-grid city (Tokyo / China districts), map, Toro polish
 
 ### City layout (`public/city.js` NEW + `public/world.js`, now `world.js?v=17`, `city.js?v=17`, `world.css?v=5`)

@@ -2,9 +2,24 @@
 
 Update this file whenever work starts, changes direction, or finishes. Mark items `[x]` only when they are built **and** checked.
 
+## Handoff to Claude (2026-12-24)
+
+The user is moving development to Claude and asked for a **complete polish of everything**. Start with `docs/06-HANDOFF.md`; it is the full handoff (state, repo map, city layout facts, verification, traps).
+
+Status at handoff: commit `a115039` on branch `freebuff/132bdd9c4fe8c7e7989da4a2`, PR #1 open, live on Render `clover` (free plan, auto-deploy), `npm run build` and `npm test` pass.
+
+Working agenda for the polish phase (details and first steps in `06-HANDOFF.md` §8):
+1. Clean 24/7: merge PR #1 to `main` (keep-alive schedule + production branch), enable the two privileged Discord intents, add the OAuth redirect, reset any leaked token.
+2. Live Discord pass of every command and image.
+3. Clover World polish: enterable shops and shop keepers, quests/story for the town cats, toon-soft fur and richer facades, Toro outfit detail, co-op/multiplayer, mobile HUD audit, minimap check.
+4. Real room photo endpoint (`/api/me/photo`).
+5. Tests in `test/` with `node:test` + CI.
+6. Website onboarding wizard and deep links.
+7. More cosmetics (glasses slot, ear shapes, tails, seasonal drops, respectful cultural series).
+
 ## Where we are (2026-12-24)
 
-Version `2.0.0` — "Clover World" phase. The bot, the renderer, the website and the 3D city all build and run; the offline smoke test and browser checks for `/` and `/world` pass. The Render service has all Discord env vars and the bot comes online in limited mode (privileged intents still off).
+Version `2.0.0` — "Clover World" phase. The bot, the renderer, the website and the 3D city all build and run; the offline smoke test and browser checks for `/` and `/world` pass. The Render service has all Discord env vars and the bot comes online in limited mode (privileged intents still off). The city is the v14 street grid in `public/city.js` (`world.js?v=17`).
 
 ### Done in this phase
 - [x] Collectibles with own live value curves + collection table + `collect` commands.
@@ -33,7 +48,7 @@ Version `2.0.0` — "Clover World" phase. The bot, the renderer, the website and
 2. **Live Discord test not run** (no bot token in the dev VM): `look`/`office`/`duel`/`rizz`/`family` were verified by payload/renders/offline smoke test, not inside a real Discord client. Next: invite the bot, run `/start`, `look`, click buttons, `duel`, `rizz`, `office upgrade`, `family`.
 3. **World co-op / multiplayer**: the city is single-player. A later step could show other players' cats (WebSocket or polling `/api/public/cats`), plaza emotes, house visits.
 4. ~~**Clover pickups should maybe pay coins**~~ Done 2026-12-24: `POST /api/world/pickup` pays 5 🍀 (rate limit 1 per 2.5 s, 150/hour), logs `city_pickup`, updates `city_pickups`. Guests see a link prompt.
-5. **Duel/rizz in the city**: meet at the fountain, button duel in browser; reuse `systems/games.ts`.
+5. **Duel/rizz in the city**: meet at Clover Park, button duel in browser; reuse `systems/games.ts`.
 6. **More cosmetic categories** ideas: glasses slot, ear shapes, tails, wings variants, seasonal drops, limited auction cosmetics, outfit patterns, couple items, cultural fashion series expanded with care (e.g. Ao Dai-inspired top, Kilt-inspired plaid, Dashiki-inspired tunic — described respectfully as inspired, never as costumes).
 7. **More furniture spots** in the Three.js room (all 18 currently map to boxes; add details), better interior lighting (point light added), interactive furniture (TV screen, jukebox music toggle).
 8. **Per-user room photo endpoint** on the website (`/api/me/photo` rendering `renderOfficePng` server-side) so the room card shows the player's real room instead of a static tier image.
@@ -61,7 +76,7 @@ These are observed problems and requested features. Items marked DONE were fixed
 - Still open: 60 wearables exist but styling is plain; more detail/folds/patterns wanted; need glasses, ear shapes, tails, wings variants, seasonal drops; wardrobe UI preview/saved outfits/sharing. Cultural pieces stay respectful, "inspired", unisex.
 
 ### Open world, story and lore
-- DONE: town cats (Mochi, Biscuit, Soba, Pepper) wander the sidewalks and give 3 lore lines each with `E`.
+- DONE: 8 town cats (Mochi, Biscuit, Soba, Pepper, Udon, Tofu, Yuzu, Mikan) wander the sidewalks and park path and give 3 lore lines each with `E`.
 - DONE: clover pickups pay 5 🍀 (rate limited, linked players); guests get a link prompt.
 - DONE: digicam photo — press `P` for a framed PNG download.
 - DONE 2026-12-24 (v14): minimap canvas in the top-right (blocks, park/pond, landmarks, arch, pickups, town cats, player arrow).

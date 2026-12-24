@@ -4,6 +4,7 @@ This file tells the next AI developer **how to work on Clover well**. Read `docs
 
 ## Mindset
 
+- **This project was handed to Claude on 2026-12-24** for a complete polish pass. Read `docs/06-HANDOFF.md` first; it lists the open work in priority order.
 - **Do not rush.** The user values craft, consistency and a soft, nostalgic look more than speed.
 - **Work in batches:** read every relevant file in one go, make all known edits, run one combined check.
 - **Small, verifiable steps:** compile → smoke test → browser check → docs update.
@@ -48,7 +49,8 @@ This file tells the next AI developer **how to work on Clover well**. Read `docs
 - Keep the digicam overlay (`digestOverlay`) on all exported images.
 
 ### E. Editing the 3D city / room (Three.js, no bundler)
-- `public/world.js` imports `three` from `/static/vendor/three/three.module.js`. Do not add npm imports without vendoring.
+- `public/world.js` imports `three` from `/static/vendor/three/three.module.js` and the city layout from `/static/city.js?v=17`. Do not add npm imports without vendoring.
+- The city layout lives in `public/city.js` (`buildCityLayout(ctx)`), not in `world.js`. Use only seeded `rng()` there — never `Math.random`. `buildCityLegacy()` in `world.js` is dead code; do not add to it. `onAnyRoad` / `freeAt` keep new props and pickups off roads; every solid prop needs `addCollider`.
 - Use the `part(geo, color, x, y, z, sx, sy, sz, opts)` helper and shared geometries `G.*`; add colliders with `addCollider(x, z, hw, hd)` when a new solid object is added.
 - Keep performance: shadows only on real meshes, textures generated on small canvases, no per-frame allocations in `tick()`.
 - When editing `public/world.js`, `public/city.js` or CSS, bump `?v=` in `src/web/pages.ts` and in the `city.js?v=` import inside `world.js` (currently `world.js?v=17`, `city.js?v=17`, `site.css?v=3`, `world.css?v=5`), then rebuild/restart before browser checks.

@@ -4,7 +4,15 @@
 > When a prompt is added or changed, put it under "Latest" and move the old one under "History".
 > If an earlier prompt was not saved word-for-word, say so here instead of inventing it.
 
-## Latest prompt (verbatim — 2026-12-24)
+## Latest prompt (verbatim — 2026-12-24, Claude handoff)
+
+```text
+we're gonna move development with claude, compeltley polishing everything so right now, document everything and the hand off
+```
+
+Our reading: the user is handing the project to Claude and wants a complete polish pass next. Right now: make the docs complete and accurate (a full handoff: what exists, where it lives, what is checked, what is open, traps, next steps), commit them, and leave the repo in a state where Claude can start without asking questions. No code changes were needed for this request.
+
+## History — prompt (verbatim — 2026-12-24)
 
 Attached screenshots: (1) cat on the road near the crosswalk and lamp; (2) room back view of the huge cat; (3) dress-up drawer with pink space buns; (4) room front view with bubble wings; (5) 3/4 view of the old ring-road city; (6) street view with City Hall and a park/fountain in the middle of the crossing.
 

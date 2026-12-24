@@ -32,7 +32,8 @@ npm test   # offline systems + renderer smoke
 ```
 
 ## Known state (see docs/04-PLAN.md for the live list)
-- Version 2.0.0: Clover World phase built (full-screen 3D ring-road city with 23 shops, 8 towers, houses and moving street life, interactive `look`, 60 wearables, 8 property tiers, duel/rizz/family images, docs).
-- Clover World v14 (now v17 cache tag): dense Tokyo/Chinese street-grid city in `public/city.js` (3×3 avenue grid, 16 blocks, 94 buildings, Marunouchi/Shibuya/Chinatown/Akihabara quarters, Clover Park, walled mansion, deterministic seeded layout, kanji vertical signs, minimap), 10 cars on the ±42 side-avenue loop, 38 pickups paying 5 🍀 via `POST /api/world/pickup`, 8 costumed town cats (`E` chat), digicam photo (`P`), smooth 0.82-scale Toro cat.
+- Development is handed to Claude (2026-12-24) for a complete polish pass. `docs/06-HANDOFF.md` is the full handoff; start there.
+- Version 2.0.0: Clover World phase built (full-screen 3D city, interactive `look`, 60 wearables, 8 property tiers, duel/rizz/family images, docs).
+- Clover World v14 (now v17 cache tag; replaces the old ring-road city): dense Tokyo/Chinese street-grid city in `public/city.js` (3×3 avenue grid, 16 blocks, 94 buildings, Marunouchi/Shibuya/Chinatown/Akihabara quarters, Clover Park, walled mansion, deterministic seeded layout, kanji vertical signs, minimap), 10 cars on the ±42 side-avenue loop, 38 pickups paying 5 🍀 via `POST /api/world/pickup`, 8 costumed town cats (`E` chat), digicam photo (`P`), smooth 0.82-scale Toro cat.
 - Live chat events live in `src/systems/drops.ts`: SlotBot-style `grab` drops in active channels, world drops, `rain`, crew `heist`.
 - Deployed on Render (`clover` service, branch `freebuff/132bdd9c4fe8c7e7989da4a2`) with Neon `clover`. Discord env vars are set on Render; the bot is online in limited mode until MESSAGE CONTENT INTENT and SERVER MEMBERS INTENT are enabled in the Developer Portal. Keep-alive: `.github/workflows/keepalive.yml` pings `/api/health` every 5 minutes once merged to `main` (Render free plan sleeps after 15 min without traffic).
