@@ -1,0 +1,42 @@
+{
+  "name": "clover",
+  "version": "2.0.0",
+  "description": "Clover — a Discord economy, business, market and life bot with a narrator, low-poly Toro-style cat, Clover World 3D city site, houses, duels and family.",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "assets": "tsx src/scripts/buildAssets.ts",
+    "deploy:commands": "tsx src/scripts/deployCommands.ts",
+    "art": "tsx src/scripts/buildArt.ts",
+    "test": "node scripts/smoke.mjs"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "discord.js": "^14.28.1",
+    "dotenv": "^17.2.3",
+    "express": "^5.3.0",
+    "pg": "^8.23.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@fontsource/dm-sans": "^5.3.1",
+    "@fontsource/dotgothic16": "^5.3.2",
+    "@fontsource/fraunces": "^5.3.2",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/silkscreen": "^5.3.1",
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
+    "pixelarticons": "^2.4.2",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  }
+}
