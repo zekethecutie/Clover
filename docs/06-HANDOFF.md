@@ -39,11 +39,12 @@ Then open `http://localhost:3000/` (field guide) and `http://localhost:3000/worl
 ## What is NOT finished (start here)
 
 1. **Live Discord verification.** No bot token was available in the dev VM. Every Discord feature was verified by compiling, payload tests, offline system tests and inspecting rendered PNGs — but not clicked inside a real Discord client. When a token is available: invite the bot, run `/start` and `c?help`, then `look` (try the select menu and every button), `duel @user 100` (accept button), `rizz @user`, `office upgrade` (image of the new space), `family` (portrait), `collect`/`trade`. Fix anything that looks off.
-2. **Deployment secrets.** The user must set on Render: `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `SESSION_SECRET`, `PUBLIC_URL` (and keep `DATABASE_URL` for Neon). Add redirect `${PUBLIC_URL}/auth/callback` in the Discord Developer Portal → OAuth2. Earlier tokens were exposed in screenshots; remind the user to reset them.
+2. **Deployment secrets.** All Discord env vars are now set on Render (`DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DATABASE_URL`, `PUBLIC_URL`, `SESSION_SECRET`). Remaining: enable MESSAGE CONTENT INTENT + SERVER MEMBERS INTENT in the Developer Portal → Bot (full features), add redirect `${PUBLIC_URL}/auth/callback` in the Developer Portal → OAuth2, and remind the user to reset any token shared in chat/screenshots. For 24/7 on the free plan, merge `.github/workflows/keepalive.yml` into `main` (pings `/api/health` every 5 minutes).
 3. **Website room preview** shows generic tier art. A `/api/me/photo` endpoint rendering the real room PNG is a good early win.
-4. **City clover pickups** are cosmetic. Confirm with the user whether they should credit the wallet.
-5. **Tests** are an offline script in `data/` (`smoke.mjs`), not a committed test suite. Move into `test/` with `node:test` when convenient.
+4. **City clover pickups** now pay 5 🍀 via `POST /api/world/pickup` (rate limited; guests only see a link prompt).
+5. **Tests** are an offline script in `scripts/smoke.mjs`, not a committed node:test suite. Move into `test/` with `node:test` when convenient.
 6. **Multiplayer in the city** is not built. Ideas are in `docs/04-PLAN.md`.
+7. **Open world depth**: town cats have chat lines, but there are no quests, shop interiors or shop keepers yet. Town cats and pickups live in `public/world.js` (`addNpcs`, `claimClover`, `takePhoto`, `interact`).
 
 ## Conventions that matter
 

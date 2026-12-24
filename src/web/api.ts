@@ -113,6 +113,9 @@ function body(req: Request): Record<string, any> {
 export function registerApi(app: Express): void {
   app.use(express.json({ limit: '24kb' }));
 
+  // in-memory rate limit for city clover pickups: one every 2.5s, up to 150 per hour per user
+  const pickupLog = new Map<string, { last: number; windowStart: number; count: number }>();
+
   app.get('/api/world/catalog', (_req, res) => {
     res.json(catalog());
   });
@@ -266,5 +269,30 @@ export function registerApi(app: Express): void {
     incStat(u, 'items_bought', qty);
     saveUser(u);
     res.json({ ok: true, bought: item.key, ...mePayload(u) });
+  });
+
+  // ---- city clover pickup: 5 Clovers per clover, rate limited per user
+  app.post('/api/world/pickup', (req, res) => {
+    const u = wantUser(req, res);
+    if (!u) return;
+    const now = Date.now();
+    const rec = pickupLog.get(u.user_id) ?? { last: 0, windowStart: now, count: 0 };
+    if (now - rec.windowStart > 3_600_000) { rec.windowStart = now; rec.count = 0; }
+    if (now - rec.last < 2500) {
+      res.status(429).json({ ok: false, error: 'That clover is still growing. Wait a moment.' });
+      return;
+    }
+    if (rec.count >= 150) {
+      res.status(429).json({ ok: false, error: 'You picked a lot of clovers this hour. Take a walk and come back soon.' });
+      return;
+    }
+    rec.last = now;
+    rec.count += 1;
+    pickupLog.set(u.user_id, rec);
+    const reward = 5;
+    addMoney(u, reward, 'city_pickup', 'Collected a clover in Clover World');
+    incStat(u, 'city_pickups', 1);
+    saveUser(u);
+    res.json({ ok: true, reward, ...mePayload(u) });
   });
 }

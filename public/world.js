@@ -24,10 +24,11 @@ const state = {
   catInRoom: false,
   dragYaw: 0,
   dragPitch: 0,
-  dist: 9.0,
+  dist: 8.0,
   keys: new Set(),
   dpad: { up: false, down: false, left: false, right: false },
   toastTimer: null,
+  wantPhoto: false,
 };
 
 // ---------------------------------------------------------------- helpers
@@ -392,6 +393,8 @@ function onRoad(x, z) {
   if (Math.abs(z) < 80 && near(x, 0, 5.1)) return true;
   if (Math.abs(x) < 80 && (near(z, 34, 4.5) || near(z, -34, 4.5))) return true;
   if (Math.abs(z) < 80 && (near(x, 34, 4.5) || near(x, -34, 4.5))) return true;
+  // paved City Hall forecourt north of the plaza
+  if (Math.abs(x) < 7.0 && z > -18 && z < -8.2) return true;
   return false;
 }
 
@@ -430,13 +433,14 @@ function burstSparkles(x, y, z, n = 10) {
   }
 }
 
-function addCollider(x, z, hw, hd) {
-  colliders.push({ x, z, hw, hd });
+function addCollider(x, z, hw, hd, ry = 0, hy = 3) {
+  colliders.push({ x, z, hw, hd, ry, hy });
 }
 
 const spinners = [];      // slow-moving city details (clock hands, stars)
 const neonMats = [];      // { mat, speed, phase }
-const cars = [];          // { obj, axis, fixed, dir, s, speed }
+const cars = [];          // { obj, h, dir, s, yaw, speed } driving the ring-road loop
+const npcs = [];          // town cats that stroll and chat
 const trafficLights = [];
 const flags = [];
 const ducks = [];
@@ -462,7 +466,11 @@ function buildGround() {
     const r = part(G.box, roadMat, x, 0.01, z, w, 0.04, d, { shadow: false });
     r.receiveShadow = true; cityGroup.add(r);
   };
-  addRoad(0, 0, 160, 6.4); addRoad(0, 0, 6.4, 160);
+  // E-W avenue crosses the plaza. The N-S avenue runs south from the plaza and
+  // ends at the City Hall forecourt; a short service road sits behind City Hall.
+  addRoad(0, 0, 160, 6.4);
+  addRoad(0, 40, 6.4, 80);
+  addRoad(0, -53.5, 6.4, 53);
   for (const s of [-1, 1]) { addRoad(0, s * 34, 160, 5.6); addRoad(s * 34, 0, 5.6, 160); }
   // lane dashes
   const dashMat = mat('#f4ecd4', { rough: 0.8 });
@@ -470,7 +478,7 @@ function buildGround() {
     const v = i * 4.4;
     if (Math.abs(v) < 8 || Math.abs(Math.abs(v) - 34) < 4.2) continue;
     cityGroup.add(part(G.box, dashMat, v, 0.035, 0, 2.0, 0.02, 0.22, { shadow: false }));
-    cityGroup.add(part(G.box, dashMat, 0, 0.035, v, 0.22, 0.02, 2.0, { shadow: false }));
+    if (v > 8 || v < -28) cityGroup.add(part(G.box, dashMat, 0, 0.035, v, 0.22, 0.02, 2.0, { shadow: false }));
     if (i % 2 === 0) {
       cityGroup.add(part(G.box, dashMat, v, 0.035, 34, 1.7, 0.02, 0.2, { shadow: false }));
       cityGroup.add(part(G.box, dashMat, v, 0.035, -34, 1.7, 0.02, 0.2, { shadow: false }));
@@ -481,17 +489,21 @@ function buildGround() {
   // sidewalks
   const walkMat = mat('#e4dcc8', { rough: 0.9 });
   for (const s of [-1, 1]) {
-    cityGroup.add(part(G.box, walkMat, 0, 0.05, s * 4.2, 160, 0.1, 1.6, { shadow: false }));
-    cityGroup.add(part(G.box, walkMat, s * 4.2, 0.05, 0, 1.6, 0.1, 160, { shadow: false }));
-    cityGroup.add(part(G.box, walkMat, 0, 0.05, s * 37.65, 160, 0.1, 1.3, { shadow: false }));
-    cityGroup.add(part(G.box, walkMat, s * 37.65, 0.05, 0, 1.3, 0.1, 160, { shadow: false }));
-    cityGroup.add(part(G.box, walkMat, 0, 0.05, s * 30.35, 160, 0.1, 1.3, { shadow: false }));
-    cityGroup.add(part(G.box, walkMat, s * 30.35, 0.05, 0, 1.3, 0.1, 160, { shadow: false }));
+    cityGroup.add(part(G.box, walkMat, 0, 0.05, s * 4.25, 160, 0.1, 2.1, { shadow: false }));
+    cityGroup.add(part(G.box, walkMat, s * 4.25, 0.05, 0, 2.1, 0.1, 160, { shadow: false }));
+    cityGroup.add(part(G.box, walkMat, 0, 0.05, s * 37.9, 160, 0.1, 2.1, { shadow: false }));
+    cityGroup.add(part(G.box, walkMat, s * 37.9, 0.05, 0, 2.1, 0.1, 160, { shadow: false }));
+    cityGroup.add(part(G.box, walkMat, 0, 0.05, s * 30.1, 160, 0.1, 2.1, { shadow: false }));
+    cityGroup.add(part(G.box, walkMat, s * 30.1, 0.05, 0, 2.1, 0.1, 160, { shadow: false }));
   }
   // central plaza
   const plaza = part(G.cyl, '#e9dfc7', 0, 0.065, 0, 8.8, 0.09, 8.8, { shadow: false, rough: 0.85 });
   plaza.receiveShadow = true;
   cityGroup.add(plaza);
+  // paved forecourt in front of City Hall (north of the plaza)
+  const forecourt = part(G.box, '#e9dfc7', 0, 0.06, -13.0, 12.6, 0.09, 8.6, { shadow: false, rough: 0.85 });
+  forecourt.receiveShadow = true;
+  cityGroup.add(forecourt);
   const plazaRing = new THREE.Mesh(new THREE.RingGeometry(8.6, 9.15, 52), new THREE.MeshStandardMaterial({ color: '#d8c9a6', roughness: 0.9 }));
   plazaRing.rotation.x = -Math.PI / 2; plazaRing.position.y = 0.115; cityGroup.add(plazaRing);
   const innerRing = new THREE.Mesh(new THREE.RingGeometry(3.1, 3.5, 40), new THREE.MeshStandardMaterial({ color: '#d2c19a', roughness: 0.9 }));
@@ -509,14 +521,13 @@ function buildGround() {
   }
   // crosswalks next to the plaza
   const stripe = mat('#fbf7ec', { rough: 0.8 });
+  // crosswalks span the full width of the E-W road and the south avenue
   for (const s of [-1, 1]) {
-    for (let i = -2; i <= 2; i++) {
-      cityGroup.add(part(G.box, stripe, s * 10.2, 0.04, i * 0.95, 2.2, 0.02, 0.45, { shadow: false }));
-      cityGroup.add(part(G.box, stripe, i * 0.95, 0.04, s * 10.2, 0.45, 0.02, 2.2, { shadow: false }));
-    }
+    for (let i = -3; i <= 3; i++) cityGroup.add(part(G.box, stripe, s * 10.2, 0.04, i * 0.95, 2.2, 0.02, 0.45, { shadow: false }));
   }
-  // pond in the north-east block (aero canal)
-  const pondX = 25.5, pondZ = 25.5;
+  for (let i = -3; i <= 3; i++) cityGroup.add(part(G.box, stripe, i * 0.95, 0.04, 10.2, 0.45, 0.02, 2.2, { shadow: false }));
+  // pond park in the north-east outer corner (kept clear of the shops)
+  const pondX = 44, pondZ = 44;
   const water = part(G.box, '#7fd0e2', pondX, 0.045, pondZ, 10.6, 0.05, 6.0, { shadow: false, rough: 0.06, metal: 0.25, opacity: 0.94 });
   waterMesh = water;
   cityGroup.add(water);
@@ -627,10 +638,7 @@ function addBuilding(opts) {
   g.position.set(x, 0, z);
   g.rotation.y = ry;
   cityGroup.add(g);
-  if (collide) {
-    const rotated = Math.abs(Math.sin(ry)) > 0.5;
-    addCollider(x, z, (rotated ? d : w) / 2 + 0.4, (rotated ? w : d) / 2 + 0.4);
-  }
+  if (collide) addCollider(x, z, w / 2 + 0.4, d / 2 + 0.4, ry, h + 1.3);
   return g;
 }
 
@@ -658,10 +666,11 @@ function addHouse(x, z, wall, roof, s = 1) {
   // hedge + path in the yard
   for (const sx of [-1.7, 1.7]) g.add(part(G.icoLow, '#6db47d', sx * s, 0.42 * s, 3.1 * s, 0.6 * s, 0.44 * s, 0.4 * s));
   g.add(part(G.box, '#e4dcc8', 0, 0.06, 3.1 * s, 1.1 * s, 0.08, 1.0 * s, { shadow: false }));
+  const rot = Math.atan2(-x, -z);
   g.position.set(x, 0, z);
-  g.rotation.y = Math.atan2(-x, -z);
+  g.rotation.y = rot;
   cityGroup.add(g);
-  addCollider(x, z, 2.9 * s, 2.9 * s);
+  addCollider(x, z, 2.55 * s, 2.45 * s, rot, 5.6 * s + 1);
 }
 
 function addTree(x, z, s = 1, hue = 0) {
@@ -697,7 +706,7 @@ function addBench(x, z, ry = 0) {
   for (const s of [-0.7, 0.7]) g.add(part(G.box, '#5c6668', s, 0.21, 0, 0.12, 0.42, 0.46));
   g.position.set(x, 0, z); g.rotation.y = ry;
   cityGroup.add(g);
-  addCollider(x, z, 0.7, 0.4);
+  addCollider(x, z, 0.9, 0.35, ry);
 }
 
 function addFountain() {
@@ -763,7 +772,7 @@ function addBusStop(x, z, ry = 0) {
   const sign = makeTextSprite('BUS', '#3f8fb0', '#ffffff'); sign.position.set(0, 2.62, 0.45); sign.scale.set(1.2, 0.5, 1); g.add(sign);
   g.position.set(x, 0, z); g.rotation.y = ry;
   cityGroup.add(g);
-  addCollider(x, z, 1.6, 0.9);
+  addCollider(x, z, 1.6, 0.9, ry);
 }
 
 function makeCar(color) {
@@ -779,20 +788,40 @@ function makeCar(color) {
     g.add(part(G.box, '#fff3b0', 0.88, 0.56, sz, 0.06, 0.16, 0.2, { emissive: 0xfff3b0, ei: 0.8, shadow: false }));
     g.add(part(G.box, '#e0554f', -0.88, 0.56, sz, 0.05, 0.14, 0.2, { emissive: 0xe0554f, ei: 0.6, shadow: false }));
   }
+  // moving cars stay out of the baked sun shadow map; they carry a soft blob shadow instead
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.5), shadowMat);
+  blob.rotation.x = -Math.PI / 2; blob.position.y = 0.025; g.add(blob);
   return g;
 }
 
+function ringPoint(h, s) {
+  // point on the square ring-road loop; s runs around the 8h-long loop
+  const L = 8 * h;
+  s = ((s % L) + L) % L;
+  const side = Math.floor(s / (2 * h));
+  const u = (s - side * 2 * h) / (2 * h);
+  if (side === 0) return [-h + u * 2 * h, -h];
+  if (side === 1) return [h, -h + u * 2 * h];
+  if (side === 2) return [h - u * 2 * h, h];
+  return [-h, h - u * 2 * h];
+}
 function addCars() {
   const cols = ['#f2a9c4', '#8fd0e6', '#f3dfa6', '#b6e2b0', '#ffffff', '#c9b6e4', '#f6a98f', '#9fe0d0'];
-  const lanes = [['x', -1.6, 1], ['x', 1.6, -1], ['x', -1.6, 1], ['x', 1.6, -1], ['z', -1.6, 1], ['z', 1.6, -1], ['z', -1.6, 1], ['z', 1.6, -1]];
-  lanes.forEach(([axis, fixed, dir], i) => {
+  // two lanes on the ring road: the inner loop runs one way, the outer loop the other way.
+  // The plaza, the avenues and the fountain stay car-free.
+  for (let i = 0; i < 8; i++) {
+    const inner = i < 4;
+    const h = inner ? 32.6 : 35.4;
+    const dir = inner ? 1 : -1;
     const obj = makeCar(cols[i % cols.length]);
-    obj.rotation.y = axis === 'x' ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? -Math.PI / 2 : Math.PI / 2);
-    const s = -74 + ((i * 19.5) % 148);
-    if (axis === 'x') obj.position.set(s, 0, fixed); else obj.position.set(fixed, 0, s);
+    const L = 8 * h;
+    const s = ((i % 4) / 4) * L + (inner ? 0 : L * 0.125);
+    const [x, z] = ringPoint(h, s);
+    obj.position.set(x, 0, z);
     cityGroup.add(obj);
-    cars.push({ obj, axis, fixed, dir, s, speed: 6.5 + (i % 3) * 1.4 });
-  });
+    cars.push({ obj, h, dir, s, yaw: 0, speed: 6.2 + (i % 3) * 1.1 });
+  }
 }
 
 function buildCity() {
@@ -826,7 +855,7 @@ function buildCity() {
   spinners.push({ obj: hand, axis: 'z', speed: 0.14 });
   tower.position.set(0, 0, -20.5);
   cityGroup.add(tower);
-  addCollider(0, -20.5, 6.4, 3.6);
+  addCollider(0, -20.5, 6.4, 3.6, 0, 15);
 
   // ---- middle ring shops
   addBuilding({ x: 25.5, z: 20.5, w: 6.2, d: 5.8, h: 6.0, name: 'TECH REPAIR', bg: '#e6eef2', accent: '#4f8fa8', roof: '#93a9b2', style: 'glass' });
@@ -854,15 +883,15 @@ function buildCity() {
   spinners.push({ obj: star, axis: 'y', speed: 0.55 });
 
   // ---- cute houses on the outer blocks
+  // houses sit clear of the ring road, the south avenue and the pond park
   const houseDefs = [
-    [43, 30, '#f9e3d6', '#d98f6c'], [-43, 30, '#e2eff5', '#6fa5bf'], [43, -30, '#fbe6ef', '#d488a6'], [-43, -30, '#eef0dd', '#9aab6a'],
-    [30, 43, '#f7edcf', '#c9a85a'], [-30, 43, '#e9f2e2', '#7fae7f'], [30, -43, '#f4e2e6', '#b98b9e'], [-30, -43, '#e3ecf4', '#7c9bb8'],
-    [0, 46, '#f9e3d6', '#d98f6c'],
+    [44, 24, '#f9e3d6', '#d98f6c'], [-44, 24, '#e2eff5', '#6fa5bf'], [44, -24, '#fbe6ef', '#d488a6'], [-44, -24, '#eef0dd', '#9aab6a'],
+    [24, 44, '#f7edcf', '#c9a85a'], [-24, 44, '#e9f2e2', '#7fae7f'], [24, -44, '#f4e2e6', '#b98b9e'], [-24, -44, '#e3ecf4', '#7c9bb8'],
   ];
   houseDefs.forEach(([x, z, col, roof]) => addHouse(x, z, col, roof));
 
   // ---- the mansion on a grassy hill (south-west outer corner)
-  const hill = part(G.cyl, '#a2cf97', -44, 0.45, 46, 12, 0.9, 12, { rough: 0.95 });
+  const hill = part(G.cyl, '#a2cf97', -50, 0.45, 50, 12, 0.9, 12, { rough: 0.95 });
   hill.receiveShadow = true; cityGroup.add(hill);
   const mansion = new THREE.Group();
   mansion.add(part(G.box, '#f4e8d2', 0, 3.2, 0, 11, 6.4, 8));
@@ -877,15 +906,17 @@ function buildCity() {
   for (let i = 0; i < 3; i++) mansion.add(part(G.box, '#9a765c', -2 + i * 2, 1.6, 4.04, 1.1, 3.2, 0.1));
   mansion.add(part(G.box, '#e6d7b8', 0, 0.3, 4.6, 12, 0.6, 2.2));
   for (const s of [-1, 1]) mansion.add(part(G.box, '#f4e8d2', s * 5.2, 0.9, 5.4, 0.6, 1.8, 0.6));
-  mansion.position.set(-44, 0.9, 46);
-  mansion.rotation.y = Math.atan2(44, -46);
+  const mansionRot = Math.atan2(50, -50);
+  mansion.position.set(-50, 0.9, 50);
+  mansion.rotation.y = mansionRot;
   cityGroup.add(mansion);
-  addCollider(-44, 46, 7.2, 5.2);
+  addCollider(-50, 50, 7.4, 5.0, mansionRot, 10);
 
   // ---- trees, lamps, benches, flags, traffic lights, bus stop, cars
-  const treeSpots = [];
+  // a few hand-placed trees on the forecourt and around the pond park, plus random ones on open grass
+  const treeSpots = [[-6.1, -10.2], [6.1, -10.2], [44, 49.3], [39.6, 49.2], [38.6, 38.8], [49.6, 38.8]];
   const trnd = rng(303);
-  for (let i = 0; i < 220 && treeSpots.length < 28; i++) {
+  for (let i = 0; i < 220 && treeSpots.length < 30; i++) {
     const a = trnd() * Math.PI * 2, r = 11 + trnd() * 55;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (onRoad(x, z) || Math.hypot(x, z) < 10) continue;
@@ -893,7 +924,6 @@ function buildCity() {
     if (treeSpots.some((p) => Math.hypot(p[0] - x, p[1] - z) < 5.5)) continue;
     treeSpots.push([x, z]);
   }
-  for (const [x, z] of [[-6.4, 5.4], [6.4, 5.4], [-6.4, -5.4], [6.4, -5.4], [14.5, 2.7], [-14.5, 2.7]]) treeSpots.push([x, z]);
   treeSpots.forEach(([x, z], i) => addTree(x, z, 0.9 + (i % 4) * 0.12, i));
 
   const lampSpots = [];
@@ -903,7 +933,7 @@ function buildCity() {
   }
   for (let v = -70; v <= 70; v += 28) {
     if (Math.abs(v) < 8 || Math.abs(Math.abs(v) - 34) < 6) continue;
-    lampSpots.push([30.4, v], [37.6, v], [-30.4, v], [-37.6, v]);
+    lampSpots.push([30.3, v], [37.9, v], [-30.3, v], [-37.9, v]);
   }
   for (const [x, z] of [[7.6, 7.6], [-7.6, 7.6], [-7.6, -7.6], [7.6, -7.6]]) lampSpots.push([x, z]);
   const seenLamp = new Set();
@@ -915,13 +945,13 @@ function buildCity() {
     addLamp(x, z);
   }
   addBench(-3.4, -3.4); addBench(3.4, 3.4, Math.PI); addBench(-3.4, 3.4, Math.PI / 2); addBench(3.4, -3.4, -Math.PI / 2);
-  addBench(18.4, 23.2, Math.PI / 2);
+  addBench(41.6, 39.2); addBench(46.4, 39.2);
   addTrafficLight(6.1, 6.1, Math.PI * 0.25);
   addTrafficLight(-6.1, 6.1, -Math.PI * 0.25);
   addTrafficLight(-6.1, -6.1, Math.PI * 1.25);
   addTrafficLight(6.1, -6.1, -Math.PI * 0.75);
   addFlag(6.6, 6.6, '#f2a9c4'); addFlag(-6.6, 6.6, '#f3dfa6'); addFlag(-6.6, -6.6, '#8fd0e6'); addFlag(6.6, -6.6, '#7fd6a1');
-  addBusStop(6.2, 16.0, Math.PI / 2);
+  addBusStop(4.3, 16.5, Math.PI / 2);
   addCars();
 
   // flowers & tiny clover patches on the grass
@@ -982,6 +1012,7 @@ function buildCity() {
     cityGroup.add(g);
     pickups.push(g);
   }
+  addNpcs();
 }
 
 // ---------------------------------------------------------------- cat builder (Three)
@@ -1059,7 +1090,7 @@ function faceTexture(shape) {
     g.closePath(); g.fill();
     glint(x - rx * 0.3, eyeY + 2, 6);
   };
-  const eyes = [[cx - 79, 0], [cx + 79, 1]];
+  const eyes = [[cx - 88, 0], [cx + 88, 1]];
   for (const [x, idx] of eyes) {
     if (shape === 'smile') drawArcEye(x);
     else if (shape === 'star') drawStar(x);
@@ -1113,26 +1144,26 @@ function buildCatModel(look, opts = {}) {
     const it = state.catalog?.wearables.find((i) => i.key === key);
     if (it) eq[slot] = it;
   }
-  const S = 1.12;
-  const headY = 1.36;
+  const S = 0.82;
+  const headY = 1.34;
   const armPivots = [];
   const legPivots = [];
   const outfitCol = eq.outfit ? eq.outfit.color : fur;
-  // egg-shaped Toro torso with a soft belly patch
-  body.add(part(G.ico, outfitCol, 0, 0.6, 0, 0.38, 0.43, 0.35));
-  if (!eq.outfit) body.add(part(G.ico, shade(fur, 0.09), 0, 0.56, 0.15, 0.25, 0.29, 0.21));
+  // slim egg-shaped Toro torso with a soft belly patch
+  body.add(part(G.ico, outfitCol, 0, 0.6, 0, 0.34, 0.42, 0.31));
+  if (!eq.outfit) body.add(part(G.ico, shade(fur, 0.09), 0, 0.55, 0.13, 0.22, 0.27, 0.18));
   // legs + shoes (pivot at the hip so they swing when walking)
   const legCol = eq.outfit ? (['tee', 'dress', 'plaid', 'blazer', 'hanbok'].includes(eq.outfit.shape) ? '#242226' : shade(eq.outfit.color, -0.25)) : fur;
   for (const s of [-1, 1]) {
     const pivot = new THREE.Group();
-    pivot.position.set(s * 0.155, 0.34, 0);
-    pivot.add(part(G.cyl6, legCol, 0, -0.16, 0, 0.11, 0.32, 0.115));
+    pivot.position.set(s * 0.145, 0.32, 0);
+    pivot.add(part(G.cyl6, legCol, 0, -0.13, 0, 0.105, 0.26, 0.11));
     if (eq.shoe) {
-      pivot.add(part(G.icoLow, eq.shoe.color, 0, -0.3, 0.09, 0.16, 0.095, 0.23));
-      if (eq.shoe.shape === 'boots') pivot.add(part(G.box, eq.shoe.color, 0, -0.16, 0.0, 0.23, 0.24, 0.23));
-      if (eq.shoe.shape === 'sneakers' || eq.shoe.shape === 'aero') pivot.add(part(G.box, '#ffffff', 0, -0.34, 0.09, 0.27, 0.06, 0.4));
+      pivot.add(part(G.icoLow, eq.shoe.color, 0, -0.26, 0.09, 0.15, 0.085, 0.22));
+      if (eq.shoe.shape === 'boots') pivot.add(part(G.box, eq.shoe.color, 0, -0.13, 0.0, 0.22, 0.22, 0.22));
+      if (eq.shoe.shape === 'sneakers' || eq.shoe.shape === 'aero') pivot.add(part(G.box, '#ffffff', 0, -0.3, 0.09, 0.26, 0.055, 0.38));
     } else {
-      pivot.add(part(G.icoLow, fur, 0, -0.31, 0.08, 0.145, 0.085, 0.21));
+      pivot.add(part(G.icoLow, fur, 0, -0.26, 0.08, 0.14, 0.08, 0.2));
     }
     body.add(pivot);
     legPivots.push(pivot);
@@ -1140,18 +1171,18 @@ function buildCatModel(look, opts = {}) {
   // stubby arms with round paws (pivot at the shoulder)
   for (const s of [-1, 1]) {
     const pivot = new THREE.Group();
-    pivot.position.set(s * 0.335, 0.82, 0.02);
-    pivot.rotation.z = s * 0.46;
-    pivot.add(part(G.cyl6, outfitCol, 0, -0.16, 0, 0.1, 0.32, 0.1));
-    pivot.add(part(G.icoLow, eq.outfit ? shade(outfitCol, -0.05) : shade(fur, 0.04), 0, -0.34, 0, 0.12, 0.1, 0.12));
+    pivot.position.set(s * 0.305, 0.83, 0.02);
+    pivot.rotation.z = s * 0.5;
+    pivot.add(part(G.cyl6, outfitCol, 0, -0.11, 0, 0.095, 0.22, 0.095));
+    pivot.add(part(G.icoLow, eq.outfit ? shade(outfitCol, -0.05) : shade(fur, 0.04), 0, -0.25, 0, 0.11, 0.09, 0.11));
     body.add(pivot);
     armPivots.push(pivot);
   }
-  // two-segment tail that wags
+  // short upright two-segment tail that wags
   const tailPivot = new THREE.Group();
-  tailPivot.position.set(0, 0.56, -0.26);
-  tailPivot.add(part(G.icoLow, fur, 0, 0.0, -0.12, 0.095, 0.15, 0.1, { rx: 0.6 }));
-  tailPivot.add(part(G.ico, fur, 0, 0.14, -0.23, 0.105, 0.16, 0.105));
+  tailPivot.position.set(0, 0.62, -0.23);
+  tailPivot.add(part(G.icoLow, fur, 0, 0.07, -0.06, 0.085, 0.14, 0.09, { rx: 0.35 }));
+  tailPivot.add(part(G.ico, fur, 0, 0.23, -0.1, 0.095, 0.14, 0.095));
   body.add(tailPivot);
 
   // outfit extras
@@ -1176,14 +1207,14 @@ function buildCatModel(look, opts = {}) {
   const head = new THREE.Group();
   head.position.set(0, headY, 0.02);
   body.add(head);
-  head.add(part(G.ico, fur, 0, 0, 0, 0.78, 0.61, 0.65));
-  // chubby Toro cheeks
-  for (const s of [-1, 1]) head.add(part(G.ico, shade(fur, 0.03), s * 0.55, -0.15, 0.1, 0.22, 0.18, 0.2));
+  head.add(part(G.ico, fur, 0, 0, 0, 0.8, 0.64, 0.68));
+  // soft round Toro cheeks
+  for (const s of [-1, 1]) head.add(part(G.ico, shade(fur, 0.03), s * 0.56, -0.16, 0.1, 0.22, 0.18, 0.2));
   const hidesEars = ['beanie', 'cap', 'bucket'].includes(eq.hat?.shape);
   if (!hidesEars) {
     for (const s of [-1, 1]) {
-      head.add(part(G.cone, fur, s * 0.46, 0.52, -0.02, 0.27, 0.52, 0.2, { ry: Math.PI / 4, rz: s * -0.26 }));
-      head.add(part(G.cone, '#f4d6cc', s * 0.46, 0.52, 0.09, 0.13, 0.3, 0.09, { ry: Math.PI / 4, rz: s * -0.26 }));
+      head.add(part(G.cone, fur, s * 0.45, 0.57, -0.02, 0.27, 0.6, 0.2, { ry: Math.PI / 4, rz: s * -0.24 }));
+      head.add(part(G.cone, '#f4c6b4', s * 0.445, 0.57, 0.09, 0.125, 0.34, 0.085, { ry: Math.PI / 4, rz: s * -0.24 }));
     }
   }
   // thin whiskers
@@ -1194,7 +1225,7 @@ function buildCatModel(look, opts = {}) {
   // 2D face (sleepy eyes, pink nose, ω mouth and blush)
   const faceMat = new THREE.MeshBasicMaterial({ map: faceTexture(eq.face?.shape), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   const face = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 0.85), faceMat);
-  face.position.set(0, -0.02, 0.625);
+  face.position.set(0, -0.02, 0.655);
   face.renderOrder = 2;
   head.add(face);
 
@@ -1502,8 +1533,8 @@ function refreshRoom() {
 // ---------------------------------------------------------------- player state
 
 const player = {
-  pos: new THREE.Vector3(2.3, 0, 4.5),
-  facing: 0.35,
+  pos: new THREE.Vector3(4.6, 0, 5.4),
+  facing: -2.44,
   cat: null,
   catRoom: null,
   walkPhase: 0,
@@ -1528,13 +1559,39 @@ function collides(x, z) {
   if (x * x + z * z > 70 * 70) return true;
   // fountain
   if (x * x + z * z < 2.75 * 2.75) return true;
+  const PAD = 0.42;
   for (const c of colliders) {
-    if (Math.abs(x - c.x) < c.hw + 0.42 && Math.abs(z - c.z) < c.hd + 0.42) return true;
+    const dx = x - c.x, dz = z - c.z;
+    let lx = dx, lz = dz;
+    if (c.ry) {
+      const cs = Math.cos(c.ry), sn = Math.sin(c.ry);
+      lx = dx * cs - dz * sn;
+      lz = dx * sn + dz * cs;
+    }
+    if (Math.abs(lx) < c.hw + PAD && Math.abs(lz) < c.hd + PAD) return true;
   }
   return false;
 }
 
-const doorPos = new THREE.Vector3(0, 0, -15.6); // in front of City Hall (your room door)
+function cameraBlocked(x, y, z) {
+  // keep the follow camera out of buildings (colliders carry a roof height)
+  if (x * x + z * z > 95 * 95) return true;
+  const PAD = 0.35;
+  for (const c of colliders) {
+    if (y > c.hy) continue;
+    const dx = x - c.x, dz = z - c.z;
+    let lx = dx, lz = dz;
+    if (c.ry) {
+      const cs = Math.cos(c.ry), sn = Math.sin(c.ry);
+      lx = dx * cs - dz * sn;
+      lz = dx * sn + dz * cs;
+    }
+    if (Math.abs(lx) < c.hw + PAD && Math.abs(lz) < c.hd + PAD) return true;
+  }
+  return false;
+}
+
+const doorPos = new THREE.Vector3(0, 0, -15.0); // on the City Hall forecourt (your room arch)
 let doorBeacon;
 function addDoorBeacon() {
   doorBeacon = new THREE.Group();
@@ -1549,7 +1606,6 @@ function addDoorBeacon() {
   doorBeacon.add(sign);
   doorBeacon.position.copy(doorPos);
   cityGroup.add(doorBeacon);
-  addCollider(doorPos.x, doorPos.z - 0.4, 1.0, 0.3);
 }
 function makeGlowTexture() {
   const c = document.createElement('canvas'); c.width = 128; c.height = 128;
@@ -1586,6 +1642,112 @@ function makeTextSprite(text, bg, fg) {
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
   return sp;
+}
+
+// ---------------------------------------------------------------- town cats, talk and digicam photo
+
+function addNpcs() {
+  const defs = [
+    { name: 'Mochi', fur: 'cream', scale: 0.95, a: [-26, 4.0], b: [-10, 4.0], lines: [
+      'The fountain clover is older than City Hall. People say it gives a little luck to anyone who walks past.',
+      'I found a clover by the pond this morning. The ducks looked very proud of me.',
+      'The Wardrobe shop restocks the good coats on rainy days. Trust me, I am a cat.',
+    ] },
+    { name: 'Biscuit', fur: 'butter', scale: 1.04, a: [10.5, 4.0], b: [27.5, 4.0], lines: [
+      'McClover\'s midnight fries are real. I have never seen them, but I have smelled them.',
+      'If you say a secret word three times, the valley listens. Do not ask me how I know.',
+      'The bus is always late. I do not mind. The bench is warm.',
+    ] },
+    { name: 'Soba', fur: 'ash', scale: 0.98, a: [-4.0, 10.5], b: [-4.0, 27.5], lines: [
+      'City Hall keeps the town records. The door arch on their forecourt is the way to your own room.',
+      'The mansion on the west hill has more windows than the bank has coins. Allegedly.',
+      'Bring a photo camera. Press P and the whole town becomes a postcard.',
+    ] },
+    { name: 'Pepper', fur: 'mochi', scale: 0.92, a: [29.75, 9.5], b: [29.75, 28], lines: [
+      'Cars only drive the ring road now. Much safer for cats. And for ducks.',
+      'The towers hum at night. Somebody should check who pays their power bill.',
+      'Five clovers is a coffee. Ten clovers is a coffee and a cookie. That is the whole economy, really.',
+    ] },
+  ];
+  const furs = new Set((state.catalog?.furs || []).map((f) => f.id));
+  for (const d of defs) {
+    const fur = furs.has(d.fur) ? d.fur : 'white';
+    const cat = buildCatModel({ fur, equipped: {} }, { scale: d.scale });
+    const label = makeTextSprite(d.name.toUpperCase(), '#2d7a55', '#ffffff');
+    label.position.set(0, 2.7, 0);
+    label.scale.set(1.5, 0.46, 1);
+    cat.add(label);
+    cat.position.set(d.a[0], 0.02, d.a[1]);
+    world.add(cat);
+    npcs.push({ cat, a: d.a, b: d.b, t: Math.random(), dir: Math.random() < 0.5 ? 1 : -1, speed: 1.4 + npcs.length * 0.12, phase: Math.random() * 6, lines: d.lines, li: 0, name: d.name });
+  }
+}
+
+function nearestNpc() {
+  let best = null, bd = 2.8;
+  for (const n of npcs) {
+    const d = Math.hypot(n.cat.position.x - player.pos.x, n.cat.position.z - player.pos.z);
+    if (d < bd) { bd = d; best = n; }
+  }
+  return best;
+}
+
+function interact() {
+  if (state.catInRoom) { setMode('explore'); return; }
+  const npc = nearestNpc();
+  if (npc) { toast(`${npc.name}: ${npc.lines[npc.li++ % npc.lines.length]}`, 3600); return; }
+  if (Math.hypot(player.pos.x - doorPos.x, player.pos.z - doorPos.z) < 3.0) { setMode('room'); return; }
+  toast('Walk up to a cat and press E to chat, or find the green "YOUR ROOM" arch on the City Hall forecourt.', 2400);
+}
+
+async function claimClover() {
+  if (!state.me?.user) {
+    updateCloverDisplay();
+    if (state.localPicked === 1 || state.localPicked % 4 === 0) toast(`🍀 Clover picked! You have ${state.localPicked}. Link Discord (run \`link\`) to earn 5 coins for each one.`, 2600);
+    return;
+  }
+  const res = await api('/api/world/pickup', {});
+  if (res.ok && res.data.ok) {
+    applyMe(res.data);
+    toast(`🍀 +${res.data.reward} coins — clover collected!`, 1800);
+  } else if (res.status === 429) {
+    toast(res.data.error || 'That clover is still growing. Wait a moment.', 2200);
+  } else {
+    toast(res.data.error || 'Could not save that clover. Check your link and try again.', 2400);
+  }
+}
+
+function takePhoto() {
+  const cw = renderer.domElement.width, ch = renderer.domElement.height;
+  if (!cw || !ch) return;
+  const W = 1280, H = Math.max(1, Math.round((W * ch) / cw));
+  const out = document.createElement('canvas');
+  out.width = W; out.height = H;
+  const g = out.getContext('2d');
+  g.drawImage(renderer.domElement, 0, 0, W, H);
+  // vignette frame + Y2K digicam readout
+  g.strokeStyle = 'rgba(24,32,29,0.85)'; g.lineWidth = 16; g.strokeRect(8, 8, W - 16, H - 16);
+  g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 4;
+  const m = 40, L = 46;
+  for (const [x, y, sx, sy] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]]) {
+    g.beginPath(); g.moveTo(x + sx * L, y); g.lineTo(x, y); g.lineTo(x, y + sy * L); g.stroke();
+  }
+  g.font = '700 26px Silkscreen, "Courier New", monospace';
+  g.textBaseline = 'top'; g.textAlign = 'left';
+  g.fillStyle = '#e0554f'; g.beginPath(); g.arc(m + 12, m + 13, 9, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#fbf6e6'; g.fillText('REC', m + 30, m);
+  g.textAlign = 'right'; g.fillText('SP 1600 ISO', W - m, m);
+  const now = new Date();
+  const p2 = (n) => String(n).padStart(2, '0');
+  g.textBaseline = 'bottom';
+  g.fillStyle = '#f6e7a8';
+  g.fillText(`${p2(now.getMonth() + 1)} ${p2(now.getDate())} ${now.getFullYear()} ${p2(now.getHours())}:${p2(now.getMinutes())}`, W - m, H - m);
+  g.textAlign = 'left'; g.fillStyle = 'rgba(250,246,232,0.85)'; g.fillText('CLOVER WORLD', m, H - m);
+  const a = document.createElement('a');
+  a.download = `clover-world-${now.getFullYear()}${p2(now.getMonth() + 1)}${p2(now.getDate())}-${p2(now.getHours())}${p2(now.getMinutes())}.png`;
+  a.href = out.toDataURL('image/png');
+  a.click();
+  toast('📸 Digicam photo saved to your downloads.', 2400);
 }
 
 // ---------------------------------------------------------------- movement + modes
@@ -1649,7 +1811,7 @@ function updateHint() {
     const nearDoor = Math.hypot(player.pos.x - doorPos.x, player.pos.z - doorPos.z) < 3.0;
     hintEl.innerHTML = nearDoor
       ? '<b>You are at your front door.</b> Press <kbd>E</kbd> to go inside your room.'
-      : '<kbd>WASD</kbd> / arrows to walk · drag to look · <kbd>E</kbd> at the green door (City Hall) enters your room · walk through the clovers to collect them.';
+      : '<kbd>WASD</kbd> walk · drag to look · walk through clovers for 🍀 · <kbd>E</kbd> talks to cats / enters your room at City Hall · <kbd>P</kbd> takes a digicam photo.';
   }
 }
 
@@ -1660,11 +1822,8 @@ function onKey(e) {
   if (k === 'escape') { setDrawer(false); return; }
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
   state.keys.add(k);
-  if ((k === 'e' || k === 'enter') && !e.repeat) {
-    if (state.catInRoom) setMode('explore');
-    else if (Math.hypot(player.pos.x - doorPos.x, player.pos.z - doorPos.z) < 3.0) setMode('room');
-    else if (Math.hypot(player.pos.x - doorPos.x, player.pos.z - doorPos.z) < 7) toast('Walk closer to the green "YOUR ROOM" arch at City Hall.', 1800);
-  }
+  if (k === 'p' && !e.repeat) { state.wantPhoto = true; return; }
+  if ((k === 'e' || k === 'enter') && !e.repeat) interact();
 }
 function onKeyUp(e) { state.keys.delete(e.key.toLowerCase()); }
 
@@ -1693,11 +1852,7 @@ function bindDpad() {
     btn.addEventListener('pointercancel', off);
   });
   const act = $('#dpadAct');
-  act.addEventListener('click', () => {
-    if (state.catInRoom) setMode('explore');
-    else if (Math.hypot(player.pos.x - doorPos.x, player.pos.z - doorPos.z) < 3.2) setMode('room');
-    else toast('Find the green "YOUR ROOM" arch at City Hall (north of the plaza).', 2000);
-  });
+  act.addEventListener('click', () => interact());
 }
 
 // ---------------------------------------------------------------- main loop
@@ -1754,9 +1909,14 @@ function tick() {
   // living city: cars, traffic lights, neon, flags, ducks and slow spinners
   for (const car of cars) {
     car.s += car.dir * car.speed * dt;
-    if (car.s > 78) car.s = -78;
-    else if (car.s < -78) car.s = 78;
-    if (car.axis === 'x') car.obj.position.x = car.s; else car.obj.position.z = car.s;
+    const [cx, cz] = ringPoint(car.h, car.s);
+    const [nx, nz] = ringPoint(car.h, car.s + car.dir * 0.4);
+    car.obj.position.set(cx, 0, cz);
+    const targetYaw = Math.atan2(-(nz - cz), nx - cx);
+    let dyaw = targetYaw - car.yaw;
+    while (dyaw > Math.PI) dyaw -= Math.PI * 2; while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+    car.yaw += dyaw * Math.min(1, dt * 6);
+    car.obj.rotation.y = car.yaw;
   }
   for (const tl of trafficLights) {
     const cyc = ((t * 0.22 + tl.phase) % 1 + 1) % 1;
@@ -1773,6 +1933,21 @@ function tick() {
   for (const d of ducks) {
     d.position.y = d.userData.baseY + Math.sin(t * 1.8 + d.userData.phase) * 0.035;
     d.rotation.y = Math.sin(t * 0.4 + d.userData.phase) * 0.8;
+  }
+  // town cats stroll between two points on the sidewalks and turn around at the ends
+  for (const n of npcs) {
+    const ax = n.a[0], az = n.a[1], bx = n.b[0], bz = n.b[1];
+    const len = Math.hypot(bx - ax, bz - az) || 1;
+    n.t += (n.dir * n.speed * dt) / len;
+    if (n.t > 1) { n.t = 1; n.dir = -1; } else if (n.t < 0) { n.t = 0; n.dir = 1; }
+    n.cat.position.set(ax + (bx - ax) * n.t, 0.02, az + (bz - az) * n.t);
+    const target = Math.atan2((bx - ax) * n.dir, (bz - az) * n.dir);
+    let d = target - n.cat.rotation.y;
+    while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+    n.cat.rotation.y += d * Math.min(1, dt * 8);
+    n.phase += dt * 8;
+    n.cat.userData.body.position.y = Math.abs(Math.sin(n.phase)) * 0.05;
+    animateCatLimbs(n.cat, n.phase, true, t);
   }
 
   // movement
@@ -1806,8 +1981,8 @@ function tick() {
       body.rotation.z += (0 - body.rotation.z) * Math.min(1, dt * 10);
     }
     animateCatLimbs(roomCat, roomCat.userData.walkPhase || 0, moving, t);
-    camera.position.lerp(new THREE.Vector3(0, 2.25, 6.3), Math.min(1, dt * 4));
-    camera.lookAt(0, 1.15, -0.6);
+    camera.position.lerp(new THREE.Vector3(0, 2.05, 5.9), Math.min(1, dt * 4));
+    camera.lookAt(0, 1.02, -0.4);
   } else if (player.cat) {
     camYaw += ((state.dragYaw - camYaw) > Math.PI ? -Math.PI * 2 : ((state.dragYaw - camYaw) < -Math.PI ? Math.PI * 2 : 0));
     camYaw += (state.dragYaw - camYaw) * Math.min(1, dt * 6);
@@ -1849,8 +2024,7 @@ function tick() {
         p.visible = false; p.userData.respawnAt = t + 26;
         burstSparkles(p.position.x, 1.15, p.position.z);
         state.localPicked++;
-        updateCloverDisplay();
-        if (state.localPicked % 5 === 0) toast(`🍀 ${state.localPicked} clovers picked up on your walk!`, 1800);
+        claimClover();
       }
     }
 
@@ -1858,15 +2032,23 @@ function tick() {
     const zoom = state.mode === 'dress' ? Math.min(state.dist, 5.4) : state.dist;
     const pitch = state.dragPitch;
     const camDist = zoom * (1 + pitch * 0.5);
+    const camY = Math.max(1.4, 2.6 + zoom * 0.42 + Math.max(0, -pitch) * 4);
+    const dirX = Math.sin(camYaw), dirZ = Math.cos(camYaw);
+    // pull the camera in when a building is in the way, so it never clips inside
+    let camK = 1;
+    for (; camK > 0.26; camK -= 0.06) {
+      if (!cameraBlocked(player.pos.x + dirX * camDist * camK, camY, player.pos.z + dirZ * camDist * camK)) break;
+    }
     const desired = new THREE.Vector3(
-      player.pos.x + Math.sin(camYaw) * camDist,
-      2.6 + zoom * 0.42 + Math.max(0, -pitch) * 4,
-      player.pos.z + Math.cos(camYaw) * camDist,
+      player.pos.x + dirX * camDist * camK,
+      camY,
+      player.pos.z + dirZ * camDist * camK,
     );
     camera.position.lerp(desired, Math.min(1, dt * 4.2));
     camera.lookAt(player.pos.x, 1.15, player.pos.z);
   }
   renderer.render(scene, camera);
+  if (state.wantPhoto) { state.wantPhoto = false; takePhoto(); }
   requestAnimationFrame(tick);
 }
 
@@ -2044,7 +2226,7 @@ function explorePanel() {
     ${me ? '' : loginCard()}
     <div class="side-card">
       <h2>Clover City</h2>
-      <p>A soft little Y2K town: <b>Clover Cafe</b>, <b>Digicam</b>, <b>Pixel Arcade</b>, <b>Oddities</b>, <b>Wardrobe</b>, <b>Y2K Mart</b>, <b>Music Box</b>, <b>Bakery</b> and <b>City Hall</b> around the plaza. Walk around, collect the spinning clovers and visit the green <b>YOUR ROOM</b> arch in front of City Hall.</p>
+      <p>A soft little Y2K town: <b>Clover Cafe</b>, <b>Digicam</b>, <b>Pixel Arcade</b>, <b>Oddities</b>, <b>Wardrobe</b>, <b>Y2K Mart</b>, <b>Music Box</b>, <b>Bakery</b> and <b>City Hall</b> around the plaza. Collect the glowing clovers for <b>5 🍀</b> each (they grow back), chat with the town cats using <kbd>E</kbd>, and visit the green <b>YOUR ROOM</b> arch on the City Hall forecourt. The pond park is in the north-east corner.</p>
       <div class="wbtn-row">
         <button class="wbtn wbtn-pink" data-goto="dress">Dress up</button>
         <button class="wbtn" data-goto="room">Enter your room</button>
@@ -2059,7 +2241,7 @@ function explorePanel() {
     </div>
     <div class="side-card">
       <h3>Things to do in the city</h3>
-      <p>• Collect clovers on the streets (they grow back).<br>• Try new outfits in <b>Dress up</b>.<br>• Buy clothes and furniture in the <b>Shop</b>.<br>• Decorate your room, house or mansion in <b>Room</b>.<br>• In Discord: <code>look</code>, <code>office</code>, <code>duel @user</code>, <code>rizz @user</code>, <code>family</code>, <code>collect</code>, <code>trade</code>, <code>marry</code>.</p>
+      <p>• Collect clovers on the streets (+5 🍀 each when linked; they grow back).<br>• Talk to the town cats (<kbd>E</kbd>) and take digicam photos (<kbd>P</kbd>).<br>• Try new outfits in <b>Dress up</b> and buy them in the <b>Shop</b>.<br>• Decorate your room, house or mansion in <b>Room</b>.<br>• In Discord: <code>look</code>, <code>office</code>, <code>duel @user</code>, <code>rizz @user</code>, <code>family</code>, <code>collect</code>, <code>trade</code>, <code>marry</code>.</p>
     </div>`;
 }
 
@@ -2252,7 +2434,7 @@ async function boot() {
   // the city is static (the cat uses a soft blob shadow), so bake the sun shadow map once
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
-  window.__cloverWorld = { renderer, scene, camera, state, player };
+  window.__cloverWorld = { renderer, scene, camera, state, player, npcs, cars, colliders, pickups };
   loadingEl.classList.add('is-gone');
   setTimeout(() => loadingEl.remove(), 500);
   requestAnimationFrame(tick);

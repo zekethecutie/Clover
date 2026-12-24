@@ -87,6 +87,7 @@ User state worth knowing:
 | `POST /api/office` | session | `{ wall?, floor?, name?, furniture?: string[] }` → `setOfficeDesign` (validates themes, slots limit, owned furniture). |
 | `POST /api/office/upgrade` | session | `upgradeOffice(u)`. |
 | `POST /api/shop/buy` | session | `{ key, qty }` for `item.type === 'cosmetic'` only; charges wallet, adds item. |
+| `POST /api/world/pickup` | session | City clover pickup: pays 5 🍀, logs `city_pickup`, increments `city_pickups`. In-memory rate limit: 1 per 2.5 s and 150 per hour per user (429 otherwise). Returns `{ ok, reward, ...mePayload }`. |
 
 Auth (`src/web/auth.ts`): cookie `clv_sid`, session token hashed (scrypt/sha) into `web_sessions`; OAuth state stored in a short-lived cookie. Cookies are added with `res.append` (never `setHeader`, which would overwrite the state cookie). The OAuth URL uses `prompt=consent`, because `prompt=none` fails with `consent_required` for first-time logins. `SESSION_SECRET` signs/peppers cookies.
 
@@ -95,15 +96,19 @@ Auth (`src/web/auth.ts`): cookie `clv_sid`, session token hashed (scrypt/sha) in
 Single ES module, no bundler. Sections:
 1. State + helpers (`api`, `toast`, `currentLook`, `esc`).
 2. Three.js setup: renderer (shadows PCFSoft, Neutral tone mapping), scene + fog, perspective camera, hemisphere + sun + fill light, gradient sky dome with sun glow and drifting clouds, and a sky environment map (`PMREMGenerator`) for reflections.
-3. City builder: ground, roads with dashes + crosswalks, plaza disc + tiles + fountain with clover statue, 10 sign-textured shops, City Hall + clock tower, 8 outer houses, mansion, trees, lamps, benches, flowers, 26 aero bubbles, 22 clover pickups. Colliders list for buildings/trees/lamps/benches + fountain + pond.
+3. City builder: ground, E-W avenue + south N-S avenue + service road behind City Hall + ring road + dashes + full-width crosswalks, plaza disc + tiles + fountain with clover statue + paved City Hall forecourt, 23 sign-textured shops, City Hall + clock tower, 8 outer houses, mansion at (-50, 50), pond park at (44, 44), trees, lamps, benches, bus stop, flowers, aero bubbles, 18–30 clover pickups, 4 walking town cats. Colliders carry `{ hw, hd, ry, hy }` (rotation + roof height); cars loop the ring road (`ringPoint(h, s)`).
 4. Canvas-textured **signs** via `makeSignTexture()` (Silkscreen text, windows, awning, door) and **2D faces** via `faceTexture(shape)` (sleepy, smile, star, wink, shy, smug — with eye glints, pink nose and ω mouth) drawn on a transparent 512×420 canvas, mapped onto a plane in front of the low-poly head (`MeshBasicMaterial`, `depthWrite:false`).
 5. `buildCatModel(look)`: procedural low-poly Toro-style cat (big icosahedron head, cheek fluff, cone ears, thin whiskers, egg-shaped body with belly patch, pivoted arms/legs, wagging tail, shoes, outfits, hair shapes, hats, headphones, accessories, back items, soft contact shadow). Returns group with `userData.body`, `userData.head` and `userData.limbs` (`arms`, `legs`, `tail`) for walk/idle animation (`animateCatLimbs`).
 6. Room: `buildRoomShell(theme)` (checker floor, walls, window with sky and clouds, poster, pendant lamp, round rug, baseboards), `buildRoomFurniture()` (all 18 furniture spots + default sofa/kitchen for tier ≥ 5), `refreshRoom()`, point light `roomLight`.
-7. Game loop `tick()`: bubbles, drifting clouds, fountain spouts, canal shimmer, pickup spin/pulse, sparkle particles (`burstSparkles` on pickup), movement (WASD/arrows/dpad, room bounds vs city colliders), cat facing + walk bob + limb swing, pickup collection (local counter + respawn 26s), camera follow/orbit/zoom, render.
+7. Game loop `tick()`: bubbles, drifting clouds, fountain spouts, canal shimmer, pickup spin/pulse, ring-road cars (smooth yaw), town cats strolling + limb swing, sparkle particles (`burstSparkles` on pickup), movement (WASD/arrows/dpad, room bounds vs rotated city colliders), cat facing + walk bob + limb swing, pickup collection (`claimClover()` → `POST /api/world/pickup` for linked players; guests get a link prompt; respawn 26s), `E` interaction (`interact()`: talk to nearest cat, enter room at the arch), `P` digicam photo (`takePhoto()` download), camera follow/orbit/zoom with building avoidance (`cameraBlocked()`), render.
 8. Side panel renderers: `explorePanel`, `dressPanel`, `roomPanel`, `shopPanel`, `loginCard`; event delegation `bindSideEvents`; actions (`doLink`, `setFur`, `setEquip`, `buy`, `setTheme`, `toggleFurn`, `saveRoomName`, `upgradeOffice`, `logout`) call the API and re-render.
 9. Boot: fetch catalog + `/api/me`, wait for fonts (`document.fonts.load`), build, resize observer, URL params (`welcome`, `login=link|error`), OSD clock, hide loader.
 
-URL params: `/world?welcome=1`, `/world?login=link|error`. Assets: `/static/art/*.png`, `/static/world.js?v=11`, `/static/world.css?v=4`, `/static/site.css?v=3`. **Bump `?v=` in `pages.ts` when editing css/js so browsers reload them.**
+URL params: `/world?welcome=1`, `/world?login=link|error`. Assets: `/static/art/*.png`, `/static/world.js?v=13`, `/static/world.css?v=4`, `/static/site.css?v=3`. **Bump `?v=` in `pages.ts` when editing css/js so browsers reload them.**
+
+## 24/7 keep-alive
+
+Render's free web service sleeps after 15 minutes without HTTP traffic (which also stops the bot). `.github/workflows/keepalive.yml` is a GitHub Actions scheduled workflow (`*/5 * * * *`) that curls `https://clover-5s2o.onrender.com/api/health`; the repo is public so this costs no Actions minutes. Scheduled workflows only run from the default branch, so merge the branch into `main` for the ping to start. Switching the Render service to the Starter plan (and attaching the disk) is the paid alternative for guaranteed 24/7.
 
 ## Renderer (`src/lib/lowpoly.ts`) notes
 

@@ -4,7 +4,7 @@ Read this before drawing anything new for Clover World. The goal is a single rec
 
 ## 1. The cat (Toro Inoue-inspired, original design)
 
-- **Body:** low-poly flat-shaded white/cream cat. Big head (ellipsoid/icosahedron), small round torso, stubby cone ears with soft peach inner ear, short arms/legs, tiny tail nub.
+- **Body:** low-poly flat-shaded white/cream cat. Big round head (ellipsoid/icosahedron), slim small round torso, stubby cone ears (taller, with soft peach inner ear), short arms/legs, short upright tail. In the 3D city the cat root scale is 0.82 (ear tips ≈ 1.8 m) so it fits doors and streets.
 - **Face (the soul):**
   - Default: sleepy half-lidded dark eyes, tiny `ω` mouth, soft radial pink blush.
   - Variations via the `face` slot: `Warm Smile` (happy arcs), `Starry Eyes`, `Playful Wink`, `Shy Blush` (bigger blush, dot eyes), `Smug Grin`.
@@ -97,9 +97,9 @@ Room themes in `src/data/offices.ts → OFFICE_THEMES` follow the same soft pale
   - Clover Hills Mansion — cream + terracotta roof on the far hill (north-west)
 - **Props:** faceted trees (`IcosahedronGeometry`), dark green lamps with warm glowing globes, wooden benches, pastel flowers, translucent bubbles floating up, 22 spinning clover pickups.
 - **Signs:** generated canvas textures with Silkscreen text, 4+2 windows, striped awning, door — keeps the 3D scene readable at a glance without texture files.
-- **City layout (v11):** two main avenues crossing at the plaza, an outer ring road at ±34, sidewalks, crosswalks, a north-east pond block with ducks, City Hall + clock tower to the north, shops on the inner and middle rings, glass/stepped towers beyond the ring road, houses on the outer blocks, the mansion on a hill in the south-west. Walking radius 70, ground radius 104.
-- **Street life:** 8 pastel cars on the avenues, cycling traffic lights at the plaza corners, waving flags, neon trims (pink/purple/aqua) on arcade, music box and towers, beacons on tower roofs, drifting clouds and aero bubbles.
-- **Camera:** 3/4 follow, default distance 9.0, pitch shift by drag, zoom 4.5–24; dress-up zoom 5.4; room camera fixed at `(0, 2.25, 6.3)`.
+- **City layout (v13):** E-W avenue across the plaza; N-S avenue running south from the plaza to the map edge; paved City Hall forecourt with the green "YOUR ROOM" arch north of the plaza (City Hall sits there, not on a road); a short service road behind City Hall; outer ring road at ±34; sidewalks aligned to the road edges; crosswalks across the E-W road and the south avenue; pond park with ducks, trees and two benches in the NE outer corner at (44, 44); City Hall + clock tower north; shops on the inner and middle rings; glass/stepped towers beyond the ring road; 8 houses at (±44, ±24) / (±24, ±44); the mansion hill at (-50, 50). Walking radius 70, ground radius 104.
+- **Street life:** 8 pastel cars loop the ring road only (4 inner lane at h=32.6, 4 outer lane at h=35.4, opposite directions; the plaza and fountain stay car-free; they stay out of the baked sun shadow map and carry blob shadows), cycling traffic lights at the plaza corners, waving flags, a bus stop on the south avenue sidewalk, neon trims (pink/purple/aqua) on arcade, music box and towers, beacons on tower roofs, drifting clouds and aero bubbles, and 4 walking town cats (Mochi, Biscuit, Soba, Pepper) on the sidewalks with name tags and `E` chat lines.
+- **Camera:** 3/4 follow, default distance 8.0, pitch shift by drag, zoom 4.2–24; dress-up zoom 5.4; collides against building colliders (with roof heights) and pulls in so it never clips inside; room camera fixed at `(0, 2.05, 5.9)`.
 - **Page layout:** the 3D stage fills the whole viewport under the top bar. The customise panel is a slide-over drawer on the right (400px, full width on phones) opened by the Customize button or the Dress up / Room / Shop tabs; Explore, Esc, the ✕ button or the backdrop closes it. A ⛶ button toggles browser full screen.
 - **Cat walk:** body bob `|sin(phase)| * 0.08`, slight roll, head nod; idle breathing; arms, legs and tail swing; soft blob contact shadow; the sun shadow map is baked once.
 

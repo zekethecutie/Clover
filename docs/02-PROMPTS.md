@@ -4,7 +4,15 @@
 > When a prompt is added or changed, put it under "Latest" and move the old one under "History".
 > If an earlier prompt was not saved word-for-word, say so here instead of inventing it.
 
-## Latest prompt (verbatim — 2026-12-23)
+## Latest prompt (verbatim — 2026-12-24)
+
+```text
+turnr it on, 24/7 ensure it, the deployment, and also, make sure to continue working on the features, clover world realism(as in the accuracy and thecurrent bullshit gameplay since wth is that)
+```
+
+Our reading: (1) keep the Render deployment on 24/7 — the free plan sleeps after 15 minutes without traffic, so the bot and site stop; add an automatic keep-alive ping and wake the service; (2) keep building the features and fix Clover World realism and gameplay: the town layout had roads through City Hall, houses on the ring road, trees on the road, a pond under two shops, cars driving through the plaza and fountain, props with wrong colliders, and a camera that clipped into buildings; clover pickups gave no reward; the cat was too big and fat. Fix those, make pickups pay Clovers, add town cats, digicam photos, and keep the docs current.
+
+## History — prompt (verbatim — 2026-12-23)
 
 Attached screenshot: a Discord profile popout for the Clover bot (Clover#5227, 1 mutual server) with an avatar of green clovers.
 

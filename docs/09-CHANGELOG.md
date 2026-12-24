@@ -1,5 +1,32 @@
 # 09 · Changelog
 
+## 2026-12-24 — 24/7 keep-alive, accurate city layout, real city gameplay
+
+### Deployment
+- Render deploy `dep-dcm9bs8ae00c73cjf1l0` live (triggered with the API to wake the sleeping free service). Render env now has `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_PUBLIC_KEY`, `DISCORD_APPLICATION_ID`, `PUBLIC_URL`, `SESSION_SECRET`, `DATABASE_URL` (values not copied anywhere).
+- **24/7 keep-alive:** added `.github/workflows/keepalive.yml` — a public-repo GitHub Actions schedule pings `https://clover-5s2o.onrender.com/api/health` every 5 minutes, so the free Render web service (which sleeps after 15 minutes without HTTP traffic) stays awake with the bot. Scheduled workflows only run from the default branch, so merge this file into `main` to switch the schedule on. Alternative for guaranteed 24/7: switch Render to the Starter plan.
+
+### Clover World layout accuracy (`public/world.js`, now `world.js?v=13`)
+- **City Hall no longer sits on a road:** the N-S avenue now runs south from the plaza and stops at a paved City Hall forecourt; a short service road sits behind City Hall. Lane dashes, crosswalks and the sidewalks were redrawn to match (crosswalks now span the full road width).
+- **Pond park moved** from the NE shop block (where it overlapped Flower and Tech Repair) to the NE outer corner at (44, 44), with hand-placed trees, two benches and the ducks.
+- **Houses moved off the ring road and the south avenue** (now at ±44,±24 and ±24,±44); the mansion hill moved to (-50, 50) clear of the ring road; trees that stood on the road were removed.
+- **Bus stop** now sits on the south avenue sidewalk; **YOUR ROOM arch** moved onto the City Hall forecourt and is walk-through (its blocking collider was removed).
+- **Cars only drive the ring road**: 4 inner-lane cars one way, 4 outer-lane cars the other way, turning the square loop with smooth yaw; the plaza, fountain and avenues stay car-free. Cars leave the baked sun shadow map and carry a soft blob shadow instead.
+- **Colliders now match rotated buildings/props** (rotated-box test) and carry a roof height, so the follow camera pulls in when a building is in the way instead of clipping inside it (verified at yaw 1.57 / pitch 0.5: camera stays outside).
+
+### Clover World gameplay
+- **Clover pickups now pay 5 🍀** for linked players via new `POST /api/world/pickup` (rate limit: 1 per 2.5 s, 150 per hour per user; writes a `city_pickup` transaction and `city_pickups` stat). Guests still see the local counter plus a prompt to link; wallet and header update instantly.
+- **Town cats (NPCs):** Mochi, Biscuit, Soba and Pepper stroll the sidewalks with name tags and swing limbs; walk up and press `E` to chat (each has 3 lore lines). `E` also enters your room at the arch; the mobile `E` button uses the same logic.
+- **Digicam photos:** press `P` to save the current view as a 1280px PNG with REC / ISO / date bracket frame and `CLOVER WORLD` watermark.
+- **Toro cat model:** scale 1.12 → 0.82 (now fits the doors and streets), slimmer torso, bigger rounder head, taller ears with peach inner ear, wider-set sleepy eyes, shorter arms/legs, short upright tail, face plane forward.
+- Side panel copy and hint bar updated; `window.__cloverWorld` now also exposes `npcs`, `cars`, `colliders`, `pickups` for checks.
+
+### Checked
+- `node --check public/world.js`, `npm run build`, `npm test` all pass.
+- Local API test: seeded a session, `POST /api/world/pickup` → `{ok:true, reward:5}` with wallet 300 → 305; immediate second call → 429; no cookie → 401.
+- Cloud browser (`/world`, 1440×900): zero page errors; loaded `world.js?v=13`; 4 NPCs, 8 ring cars (inner 32.6 / outer 35.4 lanes), 130 colliders, 18 pickups; teleport pickup → `localPicked: 1` with link prompt toast; `E` near Mochi → lore toast; camera at yaw 1.57 / pitch 0.5 stays out of all colliders. Screenshots: `shots/world-v12-desktop.png`, `shots/world-v12-cityhall.png`, `shots/world-v12-cat-front.png`.
+- Not checked: logged-in pickup inside the browser UI, digicam download in a real browser, mobile layout, Discord bot message features (privileged intents still off).
+
 ## 2026-12-23 — Discord bot startup fix
 - Cause: the bot requested privileged intents (Message Content, Server Members) that were not enabled in the Discord Developer Portal, so `client.login` failed with "Used disallowed intents" and the bot stayed offline even though `DISCORD_TOKEN` was set.
 - Fix: `src/index.ts` now tries login with the full intent set and, on a disallowed-intents error, retries with only `Guilds` + `GuildMessages`, so the bot and the web dashboard come online. Message-based features (prefix commands, automod, drops, secret codes, autorole, welcome) are skipped while the privileged intents are off.

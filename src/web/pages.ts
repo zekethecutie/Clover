@@ -269,7 +269,7 @@ export function sitePage(d: SiteData): string {
       </div>
       <div class="world-cta">
         <a class="btn btn-lg" href="/world">${icon('sparkle')} Enter Clover World — playable 3D</a>
-        <span>Walk the town, collect clovers, enter your room, design it live and save it to your Discord account. Type <code>link</code> in Discord or log in with Discord.</span>
+        <span>Walk the town, collect clovers for Clovers, chat with town cats, take digicam photos, enter your room, design it live and save it to your Discord account. Type <code>link</code> in Discord or log in with Discord.</span>
       </div>
     </div>
   </section>
@@ -549,7 +549,7 @@ export function worldPage(d: SiteData): string {
   </aside>
 </main>
 
-<script type="module" src="/static/world.js?v=11"></script>
+<script type="module" src="/static/world.js?v=13"></script>
 </body>
 </html>`;
 }

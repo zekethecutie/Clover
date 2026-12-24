@@ -17,7 +17,7 @@ Clover is a Discord economy and life game (TypeScript, discord.js v14, SQLite vi
 - Keep docs current: update `docs/09-CHANGELOG.md` and, if scope changes, `docs/04-PLAN.md`. Paste new user prompts verbatim into `docs/02-PROMPTS.md`.
 - Reply to the user in simple English (ASD-STE100 style), short: what changed, what you checked, what you could not check.
 - Do not overwrite `src/commands/games.ts` (trivia/fish/quest). Duel/rizz live in `src/commands/duels.ts`.
-- Bump `?v=` in `src/web/pages.ts` when changing `public/*.css` or `public/world.js` (currently `world.js?v=11`, `site.css?v=3`, `world.css?v=4`).
+- Bump `?v=` in `src/web/pages.ts` when changing `public/*.css` or `public/world.js` (currently `world.js?v=13`, `site.css?v=3`, `world.css?v=4`).
 - Do not use emoji in canvas-rendered labels (Poppins has no emoji glyphs).
 - Cultural fashion pieces must be respectful, named "inspired", and unisex like everything else.
 
@@ -33,5 +33,6 @@ npm test   # offline systems + renderer smoke
 
 ## Known state (see docs/04-PLAN.md for the live list)
 - Version 2.0.0: Clover World phase built (full-screen 3D ring-road city with 23 shops, 8 towers, houses and moving street life, interactive `look`, 60 wearables, 8 property tiers, duel/rizz/family images, docs).
+- Clover World v13: accurate layout (forecourt City Hall, pond park NE corner, ring-road-only cars, rotated colliders, camera collision), clover pickups pay 5 🍀 via `POST /api/world/pickup`, 4 town cats (`E` chat), digicam photo (`P`), slimmer 0.82-scale Toro cat.
 - Live chat events live in `src/systems/drops.ts`: SlotBot-style `grab` drops in active channels, world drops, `rain`, crew `heist`.
-- Deployed on Render (`clover` service, branch `freebuff/132bdd9c4fe8c7e7989da4a2`) with Neon `clover`. `DISCORD_TOKEN`/`DISCORD_CLIENT_ID`/`DISCORD_CLIENT_SECRET` are not set there yet, so the bot stays offline until the user adds them.
+- Deployed on Render (`clover` service, branch `freebuff/132bdd9c4fe8c7e7989da4a2`) with Neon `clover`. Discord env vars are set on Render; the bot is online in limited mode until MESSAGE CONTENT INTENT and SERVER MEMBERS INTENT are enabled in the Developer Portal. Keep-alive: `.github/workflows/keepalive.yml` pings `/api/health` every 5 minutes once merged to `main` (Render free plan sleeps after 15 min without traffic).
